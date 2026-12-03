@@ -302,6 +302,13 @@
       touch-action: manipulation;
       transition: all 0.18s ease;
     }
+    .headphone-tip { display:flex; align-items:center; justify-content:center; gap:9px; max-width:330px; margin:14px 0 26px; color:#b7eeee; font-size:11px; }
+    .headphone-tip svg { flex:none; width:22px; height:22px; stroke:#7df9ff; stroke-width:1.5; fill:none; stroke-linecap:round; stroke-linejoin:round; }
+    #startOverlay .diff-row { max-width:400px; gap:7px; margin-bottom:24px; }
+    #startOverlay .diff-btn { min-width:0; font-size:clamp(9px,2.7vw,12px); letter-spacing:.055em; padding:13px 3px; }
+    #startOverlay .relax-btn { border-color:#62e8b1; color:#a2ffda; }
+    #startOverlay .relax-btn.active { color:#eafff7; background:rgba(39,210,150,.20); box-shadow:0 0 16px rgba(39,210,150,.6); }
+    @media (max-height:480px) { #startOverlay .logo {font-size:clamp(38px,11vh,60px);} #startOverlay .headphone-tip {margin:5px 0 12px;} #startOverlay .diff-row {margin-bottom:12px;} #startOverlay .cta-btn {padding:10px 32px;} }
     .diff-btn.active { color: #fff; border-color: #ff00ff; background: rgba(255, 0, 255, 0.22); box-shadow: 0 0 16px rgba(255, 0, 255, 0.6), inset 0 0 10px rgba(255, 0, 255, 0.25); }
     .diff-desc { min-height: 30px; margin: 0 0 16px; font-size: 10px; letter-spacing: 0.04em; line-height: 1.5; color: rgba(220, 250, 255, 0.8); max-width: 340px; animation-delay: 2.25s; }
 
@@ -369,9 +376,26 @@
       .howto { display: none !important; }
       .intro-tag { margin-bottom: 12px; }
     }
+
+    /* Safe neon perimeter: not a touch target; preserves the existing full-screen fractals. */
+    #neonFrame { position:fixed; z-index:60; pointer-events:none; overflow:visible;
+      top:calc(5px + max(env(safe-area-inset-top,0px),var(--safe-top,0px)));
+      bottom:calc(5px + max(env(safe-area-inset-bottom,0px),var(--safe-bottom,0px)));
+      left:calc(5px + env(safe-area-inset-left,0px)); right:calc(5px + env(safe-area-inset-right,0px));
+      color:#00f3ff; }
+    #neonFrame svg {width:100%;height:100%;overflow:visible;display:block;}
+    #neonFrame rect {fill:none;stroke:currentColor;vector-effect:non-scaling-stroke;}
+    #frameBase {stroke-width:1;opacity:.46;}
+    #frameBeamA,#frameBeamB {stroke-width:1.7;stroke-linecap:round;stroke-dasharray:9 91;filter:drop-shadow(0 0 3px currentColor);}
+    #frameBeamB {stroke-dasharray:5 95;opacity:.72;}
+    #app {padding:calc(8px + max(env(safe-area-inset-top,0px),var(--safe-top,0px))) calc(8px + env(safe-area-inset-right,0px)) calc(8px + max(env(safe-area-inset-bottom,0px),var(--safe-bottom,0px))) calc(8px + env(safe-area-inset-left,0px));}
+    .overlay {padding-top:calc(18px + max(env(safe-area-inset-top,0px),var(--safe-top,0px)));padding-bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--safe-bottom,0px)));}
+    #hud {padding-top:5px; padding-left:8px; padding-right:8px;}
+    @media(min-width:720px){#hud{padding-top:7px;padding-left:12px;padding-right:12px;}}
   </style>
 </head>
 <body class="in-menu">
+  <div id="neonFrame" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg"><rect id="frameBase" pathLength="100"/><rect id="frameBeamA" pathLength="100"/><rect id="frameBeamB" pathLength="100"/></svg></div>
 
   <!-- Fondo de fractales reactivo al audio (GPU) + respaldo 2D -->
   <canvas id="bgGL"></canvas>
@@ -390,7 +414,7 @@
       </div>
       <div class="hud-stat">
         <span class="hud-label c-green">BPM</span>
-        <span id="bpmVal" class="hud-value neon-green">106</span>
+        <span id="bpmVal" class="hud-value neon-green">112</span>
       </div>
       <div id="holdBoxBtn" class="mini-box" title="Guardar pieza (C / Shift)">
         <span class="c-magenta">HOLD</span>
@@ -433,33 +457,17 @@
     <div class="intro">
       <div class="intro-kicker rise">EXPERIENCIA AUDIOVISUAL</div>
       <h1 class="logo"><span class="logo-a">NEON</span><span class="logo-b">PULSE</span></h1>
-      <div class="intro-tag rise">Piezas de neón cayendo sobre fractales que laten con la música. El ritmo aprieta… y siempre vuelve a darte un respiro.</div>
+      <div class="intro-tag headphone-tip rise"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-3a9 9 0 0 1 18 0v3M3 14v5h4v-7H5a2 2 0 0 0-2 2Zm18 0v5h-4v-7h2a2 2 0 0 1 2 2Z"/></svg><span>Recomendado usar audífonos para una mejor experiencia</span></div>
 
       <div class="diff-row rise">
         <button class="diff-btn" data-diff="easy">FÁCIL</button>
         <button class="diff-btn active" data-diff="medium">MEDIO</button>
         <button class="diff-btn" data-diff="hard">DIFÍCIL</button>
+        <button class="diff-btn relax-btn" data-diff="relax">RELAX</button>
       </div>
-      <p id="diffDesc" class="diff-desc rise"></p>
 
       <div class="cta-wrap rise"><button id="btnStart" class="cta-btn pulse">JUGAR</button></div>
-      <div id="bestLine" class="best-line rise"></div>
 
-      <div class="howto touch rise">
-        <div><svg viewBox="0 0 24 24"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg>DESLIZA<br>MOVER</div>
-        <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" opacity="0.5"/></svg>TOCA<br>GIRAR</div>
-        <div><svg viewBox="0 0 24 24"><path d="M12 4v14M7 13l5 5 5-5"/></svg>ARRASTRA ↓<br>BAJAR</div>
-        <div><svg viewBox="0 0 24 24"><path d="M12 3v12M6 10l6 6 6-6M5 21h14"/></svg>LATIGAZO ↓<br>CAÍDA</div>
-        <div><svg viewBox="0 0 24 24"><path d="M12 20V6M7 11l5-5 5 5"/></svg>DESLIZA ↑<br>GUARDAR</div>
-      </div>
-      <div class="howto keys rise">
-        <div><b>← →</b>MOVER</div>
-        <div><b>↑</b>GIRAR</div>
-        <div><b>↓</b>BAJAR</div>
-        <div><b>ESPACIO</b>CAÍDA</div>
-        <div><b>C</b>GUARDAR</div>
-        <div><b>P</b>PAUSA</div>
-      </div>
     </div>
   </div>
 
@@ -716,6 +724,19 @@
     // -------------------------------------------------------------------------
     // 2. MOTOR MUSICAL "LUCES DE NEÓN" (BALEARIC ORGANIC CHILL-HOUSE + GUITARRA)
     // -------------------------------------------------------------------------
+
+    // NEON PULSE: six original 16-bar scores. Each row is a 16th-note grid;
+    // pitches index the current harmonic scale, -1 is a rest, 6+ is upper octave.
+    const MUSIC_WORLDS = [
+      {bpm:112, genre:'Balearic Melodic House', lead:'silk', a:[0,-1,2,-1,4,-1,3,2,-1,1,-1,3,-1,2,-1,-1], b:[4,-1,5,4,-1,2,-1,1,2,-1,3,-1,0,-1,-1,-1], kick:[0,4,8,12], snare:[4,12], hat:[2,6,10,14], bass:[0,-1,0,-1,-1,-1,2,-1,0,-1,-1,1,-1,-1,2,-1]},
+      {bpm:118, genre:'Future Tropical Chill', lead:'tropical', a:[-1,4,-1,6,-1,-1,5,-1,2,-1,3,-1,-1,1,-1,3], b:[6,-1,-1,4,-1,3,-1,-1,5,-1,7,-1,4,-1,2,-1], kick:[0,7,10], snare:[4,12], hat:[2,5,8,11,14,15], bass:[0,-1,-1,0,-1,-1,-1,2,-1,-1,0,-1,-1,1,-1,-1]},
+      {bpm:124, genre:'Synthwave Outrun', lead:'retro', a:[0,-1,-1,-1,3,-1,4,-1,6,-1,-1,5,-1,4,-1,-1], b:[5,-1,-1,4,-1,2,-1,-1,3,-1,-1,-1,1,-1,0,-1], kick:[0,4,8,12], snare:[4,12], hat:[0,2,4,6,8,10,12,14], bass:[0,6,0,6,0,6,2,6,0,6,0,6,0,6,1,6]},
+      {bpm:128, genre:'Euphoric Melodic Trance', lead:'trance', a:[0,2,-1,4,6,-1,4,2,1,-1,3,5,-1,7,5,-1], b:[7,-1,6,4,5,-1,3,2,4,6,-1,8,7,-1,4,2], kick:[0,4,8,12], snare:[4,12], hat:[2,6,10,14,15], bass:[-1,0,0,0,-1,0,0,2,-1,0,0,0,-1,0,1,2]},
+      {bpm:130, genre:'Electro-Funk Arcade', lead:'fm', a:[2,-1,2,4,-1,1,-1,3,-1,0,2,-1,5,-1,3,-1], b:[-1,5,3,-1,2,-1,4,4,-1,1,-1,0,2,-1,-1,3], kick:[0,3,7,8,11], snare:[4,12], hat:[0,2,3,6,8,10,13,14], bass:[0,-1,2,0,-1,1,-1,2,0,-1,0,3,-1,2,-1,1]},
+      {bpm:138, genre:'Liquid Drum & Bass', lead:'cosmic', a:[6,-1,-1,5,3,-1,-1,4,-1,2,-1,6,-1,-1,5,3], b:[8,-1,7,-1,-1,4,5,-1,6,-1,-1,2,3,-1,1,-1], kick:[0,6,8,11], snare:[4,12], hat:[0,1,2,3,5,6,7,8,9,10,11,13,14,15], bass:[0,-1,-1,-1,-1,-1,2,-1,0,-1,-1,1,-1,-1,3,-1]}
+    ];
+    MUSIC_WORLDS.forEach((m,i)=> { LEVEL_THEMES[i].baseBpm=m.bpm; LEVEL_THEMES[i].grooveType=m.genre; });
+
     class NeonAudioEngine {
       constructor() {
         this.ctx = null;
@@ -732,8 +753,15 @@
 
         this.isMuted = false;
         this.isRunning = false;
-        this.bpm = 106;
-        this.targetBpm = 106;
+        this.bpm = 112;
+        this.targetBpm = 112;
+        this.beatEvents = [];
+        this.chordEvents = [];
+        this.audibleChord = null;
+        this.pendingWorld = false;
+        this.musicOrigin = 0;
+        this.lastImpact = -10;
+        this.noiseBuffer = null;
         this.level = 1;
         this.intensity = 0.16;
         this.barIntensity = 0.16;
@@ -747,7 +775,7 @@
         this.highEnergy = 0;
         this.beatPulse = 0;
 
-        // Secuenciador de 128 pasos (8 compases)
+        // Secuenciador de 256 pasos (16 compases)
         this.step = 0;
         this.barCount = 0;
         this.chordIndex = 0;
@@ -810,15 +838,19 @@
             const warmth = this.ctx.createBiquadFilter();
             warmth.type = 'lowshelf';
             warmth.frequency.value = 140;
-            warmth.gain.value = 2.6;
+            warmth.gain.value = 1.5;
 
             // Filtro sedoso superior
             const silkLP = this.ctx.createBiquadFilter();
             silkLP.type = 'lowpass';
-            silkLP.frequency.value = 12000;
+            silkLP.frequency.value = 15000;
+            const clarity = this.ctx.createBiquadFilter();
+            clarity.type = 'peaking'; clarity.frequency.value = 280; clarity.Q.value = .85; clarity.gain.value = -1.7;
+            const air = this.ctx.createBiquadFilter();
+            air.type = 'highshelf'; air.frequency.value = 5200; air.gain.value = 1.6;
 
             this.masterGain = this.ctx.createGain();
-            this.masterGain.gain.value = this.isMuted ? 0 : 0.9;
+            this.masterGain.gain.value = this.isMuted ? 0 : 0.82;
 
             // Bus principal de batería/percusión (no se comprime con sidechain)
             this.musicGain = this.ctx.createGain();
@@ -836,16 +868,18 @@
 
             // Bus de Reverb Estéreo amplia y limpia
             const convolver = this.ctx.createConvolver();
-            convolver.buffer = this.createReverbImpulse(3.2, 2.4);
+            convolver.buffer = this.createReverbImpulse(2.7, 2.9);
             this.reverbSend = this.ctx.createGain();
             this.reverbSend.gain.value = 0.44;
             const reverbHP = this.ctx.createBiquadFilter();
             reverbHP.type = 'highpass';
-            reverbHP.frequency.value = 260;
+            reverbHP.frequency.value = 310;
             const reverbReturn = this.ctx.createGain();
             reverbReturn.gain.value = 0.74;
             this.reverbSend.connect(reverbHP);
-            reverbHP.connect(convolver);
+            const preDelay = this.ctx.createDelay(.1);
+            preDelay.delayTime.value = .026;
+            reverbHP.connect(preDelay); preDelay.connect(convolver);
             convolver.connect(reverbReturn);
             reverbReturn.connect(masterHP);
 
@@ -871,7 +905,17 @@
             delayFilter.connect(delayFeedback);
             delayFeedback.connect(this.delayNode);
             delayFilter.connect(delayReturn);
-            delayReturn.connect(masterHP);
+            this.connectWithPan(delayReturn, masterHP, -.68);
+            // Second, independent tempo-locked echo on the other side; no unstable feedback loop.
+            this.spatialDelay = this.ctx.createDelay(1.5);
+            this.spatialDelay.delayTime.value = 60 / this.bpm * .5;
+            const rightFilter = this.ctx.createBiquadFilter();
+            rightFilter.type = 'lowpass'; rightFilter.frequency.value = 3100;
+            const rightReturn = this.ctx.createGain(); rightReturn.gain.value = .19;
+            delayHP.connect(this.spatialDelay); this.spatialDelay.connect(rightFilter); rightFilter.connect(rightReturn);
+            this.connectWithPan(rightReturn, masterHP, .73);
+            const rightFeedback = this.ctx.createGain(); rightFeedback.gain.value = .17;
+            rightFilter.connect(rightFeedback); rightFeedback.connect(this.spatialDelay);
             delayReturn.connect(this.reverbSend);
 
             // Analizador para luces psicodélicas
@@ -885,9 +929,12 @@
             this.vocalGain.connect(masterHP);
             this.sfxGain.connect(masterHP);
             masterHP.connect(warmth);
-            warmth.connect(silkLP);
-            silkLP.connect(comp);
-            comp.connect(this.masterGain);
+            warmth.connect(clarity); clarity.connect(silkLP);
+            silkLP.connect(air); air.connect(comp);
+            const peakGuard = this.ctx.createDynamicsCompressor();
+            peakGuard.threshold.value = -3; peakGuard.knee.value = 0; peakGuard.ratio.value = 16;
+            peakGuard.attack.value = .003; peakGuard.release.value = .09;
+            comp.connect(peakGuard); peakGuard.connect(this.masterGain);
             this.masterGain.connect(this.analyser);
             this.analyser.connect(this.ctx.destination);
           }
@@ -936,7 +983,7 @@
       toggleMute() {
         this.isMuted = !this.isMuted;
         if (this.masterGain && this.ctx) {
-          this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : 0.9, this.ctx.currentTime, 0.04);
+          this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : 0.82, this.ctx.currentTime, 0.04);
         }
         return this.isMuted;
       }
@@ -948,26 +995,16 @@
         this.linesCleared = linesCleared;
 
         const theme = this.getTheme();
-        const extraCycle = Math.floor((this.level - 1) / LEVEL_THEMES.length) * 2;
-        // Mantiene el tempo en la zona dorada Balearic Organic House (106–124 BPM)
-        // Se guarda en targetBpm para aplicarlo SOLO al inicio de un compás (sin romper el ritmo)
-        this.targetBpm = Math.min(124, Math.round(theme.baseBpm + extraCycle + stackHeightRatio * 4));
-        if (!this.isRunning) {
-          this.bpm = this.targetBpm;
-          if (this.delayNode && this.ctx) {
-            this.delayNode.delayTime.setTargetAtTime((60 / this.bpm) * 0.75, this.ctx.currentTime, 0.05);
-          }
-        }
+        this.targetBpm = theme.baseBpm;
         this.intensity = Math.min(1, 0.16 + Math.min(0.42, piecesPlaced * 0.025) + stackHeightRatio * 0.36 + (this.level - 1) * 0.05);
-
-        // Transición elegante al cambiar de nivel
-        if (this.level > prevLevel && this.ctx && this.isRunning && !this.isMuted) {
-          this.chordIndex = 0;
-          const now = this.ctx.currentTime;
-          this.playOceanWave(now, 0.075);
-          this.playBackingVocals(now + 0.14, this.getCurrentChord(), 2.4, 0.088);
+        if (this.level !== prevLevel) {
+          this.pendingWorld = this.isRunning;
+          if (!this.isRunning) { this.bpm = this.targetBpm; this.chordIndex = 0; }
         }
       }
+
+      getWorld() { return MUSIC_WORLDS[(this.level - 1) % MUSIC_WORLDS.length]; }
+      currentAudibleChord() { return this.audibleChord || this.getCurrentChord(); }
 
       // Devuelve el instante exacto de la siguiente subdivisión rítmica del compás
       getNextGridTime(subdiv = 1) {
@@ -994,7 +1031,13 @@
         this.step = 0;
         this.barCount = 0;
         this.chordIndex = 0;
+        this.bpm = this.targetBpm;
+        this.pendingWorld = false;
+        this.beatEvents = []; this.chordEvents = []; this.audibleChord = null;
         this.nextNoteTime = this.ctx.currentTime + 0.06;
+        this.musicOrigin = this.nextNoteTime;
+        this.delayNode.delayTime.setValueAtTime(45 / this.bpm, this.ctx.currentTime);
+        this.spatialDelay.delayTime.setValueAtTime(30 / this.bpm, this.ctx.currentTime);
         if (this.timerID) clearInterval(this.timerID);
         this.timerID = setInterval(() => this.scheduler(), 25);
       }
@@ -1015,138 +1058,136 @@
           this.nextNoteTime = now + 0.03;
         }
         while (this.nextNoteTime < now + 0.14) {
+          if (this.pendingWorld) {
+            this.pendingWorld = false; this.step = 0; this.barCount = 0; this.chordIndex = 0;
+            this.bpm = this.targetBpm; this.musicOrigin = this.nextNoteTime;
+            this.delayNode.delayTime.setValueAtTime(45 / this.bpm, this.nextNoteTime);
+            this.spatialDelay.delayTime.setValueAtTime(30 / this.bpm, this.nextNoteTime);
+          }
           const stepDur = 60 / this.bpm / 4;
           // Malla de semicorcheas 100% recta para que los arpegios y el eco en corchea con puntillo encajen al milisegundo
           this.scheduleStep(this.step, this.nextNoteTime, stepDur);
           this.nextNoteTime += stepDur;
-          this.step = (this.step + 1) % 128;
+          this.step = (this.step + 1) % 256;
         }
       }
 
-      scheduleStep(step, time, stepDur) {
-        if (this.isMuted) return;
-        const barStep = step % 16;
-        const barInCycle = Math.floor(step / 16);
-        const theme = this.getTheme();
-
-        if (barStep === 0) {
+      scheduleStep(step, time, d) {
+        const k = step % 16, bar = Math.floor(step / 16), section = Math.floor(bar / 4);
+        const m = this.getWorld(), theme = this.getTheme(), w = (this.level - 1) % 6;
+        if (k === 0) {
           this.barCount++;
-          this.chordIndex = barInCycle % theme.progression.length;
-
-          // Aplica cambios de BPM y densidad SOLO al inicio del compás para nunca desincronizar el arpegio
-          if (this.bpm !== this.targetBpm) {
-            const delta = Math.sign(this.targetBpm - this.bpm);
-            this.bpm += delta;
-            if (this.delayNode) {
-              this.delayNode.delayTime.setValueAtTime((60 / this.bpm) * 0.75, time);
-            }
+          this.chordIndex = bar % theme.progression.length;
+          this.chordEvents.push({time, chord:this.getCurrentChord()});
+        }
+        const c = this.getCurrentChord();
+        if (k % 4 === 0) this.beatEvents.push({time, power:k===0?1:.64});
+        if (this.isMuted) return;
+        const drop = section === 2, breakdown = section === 3, build = section === 1 && bar === 7;
+        const power = drop ? 1 : breakdown ? .52 : .78;
+        if (k===0) {
+          this.playWarmPad(time,c.chord,d*16.2,breakdown?.092:.065);
+          if (bar===8) this.playOceanWave(time,.07);
+          if (breakdown && bar%2===0) this.playBackingVocals(time,c,d*13,.095);
+        }
+        // Each world has an independently written theme and answer, with a four-bar cadence.
+        const phrase = (section===1 || (bar%4===3)) ? m.b : m.a;
+        let deg = phrase[k];
+        // A second-bar answer and a third-bar lift avoid a one-bar ostinato.
+        const answerEdits = [[2,3,6,1],[5,2,4,6],[1,4,6,3],[4,5,7,2],[0,3,2,5],[7,4,6,2]][w];
+        if(bar%4===1 && [4,8,12,14].includes(k) && !breakdown) deg=answerEdits[[4,8,12,14].indexOf(k)];
+        if(bar%4===2 && deg>=0 && k>=8 && !breakdown) deg=Math.min(8,deg+(w===4?1:2));
+        if (drop && deg<0 && k%4===2 && (w===2||w===3||w===5)) deg = m.a[(k+2)%16];
+        if (deg>=0 && (!breakdown || k%4===0 || k===10)) {
+          let f = c.scale[deg%c.scale.length]*Math.pow(2,Math.floor(deg/c.scale.length));
+          if (bar%4===2 && k>=12) f=c.chord[(deg+1)%c.chord.length]*2;
+          const length = w===2 ? 3.5 : w===3 ? 2.3 : w===4 ? 1.45 : w===5 ? 2.8 : 2.1;
+          if (w===0) this.playNylonGuitar(time,f,d*4.5,.15*power,Math.sin(k)*.36);
+          this.worldTone(m.lead,time,f,d*length,.13*power,Math.sin(k*.7)*.32);
+          if (drop && (k===0 || k===8) && w!==0) this.worldTone(m.lead,time,f*.5,d*length,.042, -.25);
+        }
+        // Genre-specific rhythmic grids, independent of player activity.
+        if (!breakdown || k===0) {
+          if (m.kick.includes(k) && !(build && k>=12)) {
+            this.worldKick(w,time,(drop?.40:.31)*power);
+            this.triggerSidechain(time,w===3?.48:w===5?.22:.29);
+            this.beatEvents.push({time,power:k===0?1:.78});
           }
-          this.barIntensity = this.intensity;
-          this.barProgStage = this.piecesPlaced + this.linesCleared * 2 + (this.level - 1) * 4;
-        }
-
-        const chordObj = this.getCurrentChord();
-        const progStage = this.barProgStage;
-
-        // Pulso visual en negras
-        if (barStep % 4 === 0) {
-          this.beatPulse = Math.max(this.beatPulse, barStep === 0 ? 1.0 : 0.68);
-        }
-
-        // 1. PAD ATMOSFÉRICO PROFUNDO (desde el compás 1, como la intro de "Luces de Neón")
-        if (barStep === 0) {
-          this.playWarmPad(time, chordObj.chord, stepDur * 16.4, 0.088);
-        }
-
-        // Brisa atmosférica sutil cada 4 compases
-        if (barStep === 0 && barInCycle % 4 === 0) {
-          this.playOceanWave(time, 0.042);
-        }
-
-        // 2. GUITARRA ESPAÑOLA DE NAILON (El alma melódica de ambas pistas)
-        const riffDeg = theme.guitarRiff[barStep];
-        if (riffDeg >= 0) {
-          // En la intro suena más espaciada; con el juego activo desarrolla el riff completo
-          const allowNote = (progStage >= 2) || (barStep % 4 === 0 || barStep === 6 || barStep === 14);
-          if (allowNote) {
-            const gFreq = chordObj.scale[riffDeg % chordObj.scale.length];
-            const pan = Math.sin(barStep * 0.65) * 0.28;
-            const gVol = (barStep === 0 || barStep === 8) ? 0.19 : 0.145;
-            this.playNylonGuitar(time, gFreq, stepDur * 5.2, gVol, pan);
-          }
-        }
-
-        // 3. GROOVE ORGANIC CHILL-HOUSE 4/4 (se activa suavemente tras las primeras piezas)
-        if (progStage >= 1) {
-          // Shaker / cabasa orgánica constante en semicorcheas
-          const shVel = (barStep % 4 === 2) ? 0.036 : (barStep % 2 === 0 ? 0.022 : 0.014);
-          this.playShaker(time, shVel);
-        }
-
-        if (progStage >= 3) {
-          // Bombo profundo y redondo 4/4 estilo Café del Mar / Organic House
-          if (barStep % 4 === 0) {
-            this.playDeepHouseKick(time, barStep === 0 ? 0.42 : 0.36);
-            this.triggerSidechain(time, 0.30 + this.intensity * 0.12);
-          }
-
-          // Bajo rodante analógico sincopado (bloqueado al bombo)
-          const bassDeg = theme.bassPattern[barStep];
-          if (bassDeg >= 0) {
-            const mults = [1.0, 1.122, 1.335, 1.5];
-            const bFreq = chordObj.root * mults[bassDeg % mults.length];
-            this.playRollingBass(time, bFreq, stepDur * 2.4, 0.27);
+          if (m.snare.includes(k)) this.worldSnare(w,time,.13*power);
+          if (m.hat.includes(k)) this.worldNoise(time,w===5?.035:.07, (k%4===2?.048:.026)*power, w===0?6100:8500, 'highpass');
+          if (w===4 && (k===7||k===15)) this.worldSnare(w,time,.035);
+          if (w===0 && [3,6,11,14].includes(k)) this.playBongo(time,c.scale[k%6]*.5,.05);
+          if (w===5 && (k===3||k===10||k===15)) this.worldSnare(w,time,.035);
+          const bd=m.bass[k];
+          if (bd>=0 && !(build&&k>=12)) {
+            const f=bd===0?c.root:c.chord[bd%c.chord.length]*.5;
+            this.worldBass(w,time,bd===6?c.root*2:f,d*(w===5?5.5:w===2?.82:w===3?.72:1.9),.21*power);
           }
         }
-
-        // 4. PERCUSIÓN ORGÁNICA COMPLETA + ACORDES RHODES
-        if (progStage >= 5) {
-          // Clap orgánico suave + rim en 2 y 4
-          if (barStep === 4 || barStep === 12) {
-            this.playOrganicClap(time, 0.072);
-          }
-          // Hi-hat sedoso a contratiempo
-          if (barStep % 4 === 2) {
-            this.playHiHat(time, 0.034);
-          }
-          // Congas / bongós cálidos afinados al acorde
-          if (barStep === 3 || barStep === 6 || barStep === 11 || barStep === 14) {
-            const bFreq = chordObj.scale[barStep % chordObj.scale.length] * 0.5;
-            this.playBongo(time, bFreq, 0.056, barStep % 2 === 0 ? -0.32 : 0.32);
-          }
-          // Acordes Rhodes etéreos
-          if (barStep === 0 || barStep === 10) {
-            this.playRhodesChord(time, chordObj.chord, stepDur * 4.5, 0.048);
-          }
+        if ((w===0 && (k===0||k===10)) || (w===1 && (k===3||k===11))) this.playRhodesChord(time,c.chord,d*4,.075*power);
+        if (w===2 && (k===0||k===8)) this.worldTone('retro',time,c.chord[2],d*5,.055);
+        if (w===3 && drop && k%2===1) this.worldTone('silk',time,c.chord[k%4]*2,d*.95,.042);
+        if (build && (k>=8 || k%4===0)) this.worldSnare(w,time,.04+k*.004);
+        if (build && k===12) this.worldNoise(time,d*4,.075,4200,'bandpass');
+        if (breakdown && bar%2===1 && k===4) this.playVocalAdLib(time,c,.10);
+        if (this.wovenPieces.length && (k===7||k===15) && !build) {
+          const item=this.wovenPieces[0], def=TETROMINOES[item.type];
+          if(def) this.worldTone(m.lead,time,c.chord[def.degreePattern[k%def.degreePattern.length]%c.chord.length]*2,d*2,.035);
+          if(--item.ttl<=0) this.wovenPieces.shift();
         }
+      }
 
-        // 5. VOCES DE PIEZAS COLOCADAS TEJIDAS COMO ECOS DE GUITARRA/ARPA
-        if (this.wovenPieces.length > 0 && (barStep === 7 || barStep === 15)) {
-          const item = this.wovenPieces[0];
-          const def = TETROMINOES[item.type];
-          if (def) {
-            const deg = def.degreePattern[(barInCycle + barStep) % def.degreePattern.length];
-            const freq = chordObj.scale[deg % chordObj.scale.length];
-            this.playInstrumentNote(def.instrument, freq, time, stepDur * 3.0, 0.046, 'reverb', this.sidechainGain);
-          }
-          item.ttl--;
-          if (item.ttl <= 0) this.wovenPieces.shift();
-        }
-
-        // 7. VOCALISTA ETÉREA ("Mmm..." y frases suaves estilo "Luces de Neón")
-        if (progStage >= 2) {
-          // Tarareo / coro estéreo envolvente
-          if (barStep === 0 && (barInCycle === 1 || barInCycle === 5)) {
-            this.playBackingVocals(time, chordObj, stepDur * 14, 0.082);
-          }
-          // Frase vocal susurrada en momentos clave
-          if (barStep === 8 && (barInCycle === 3 || barInCycle === 7)) {
-            if (time - this.lastAdLibTime > 7.5) {
-              this.lastAdLibTime = time;
-              this.playVocalAdLib(time, chordObj, 0.086);
-            }
-          }
-        }
+      // Bounded, short-lived synthesis voices; all audio is produced locally.
+      worldTone(kind,t,f,d,v,pan=0,dest=this.sidechainGain) {
+        const ctx=this.ctx; d=Math.max(.065,d);
+        const profiles={silk:['triangle',[0],1700, .035], tropical:['sine',[0,0],4400,.007], retro:['sawtooth',[-7,7],2400,.035], trance:['sawtooth',[-14,0,14],4700,.018], fm:['sine',[0],3400,.007], cosmic:['triangle',[-6,6],3300,.045]};
+        const [shape,detunes,cut,attack]=profiles[kind];
+        const filter=ctx.createBiquadFilter(), g=ctx.createGain(); filter.type='lowpass';
+        filter.frequency.setValueAtTime(cut,t); filter.frequency.exponentialRampToValueAtTime(Math.max(450,cut*.36),t+d);
+        filter.Q.value=kind==='retro'?1.8:.7;
+        g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(v,t+Math.min(attack,d*.3));
+        if(kind==='retro'||kind==='trance'||kind==='cosmic') g.gain.setValueAtTime(v*.72,t+d*.55);
+        g.gain.exponentialRampToValueAtTime(.0001,t+d);
+        filter.connect(g); this.connectWithPan(g,dest,pan); g.connect(this.reverbSend); if(kind!=='fm') g.connect(this.delaySend);
+        detunes.forEach((det,i)=>{
+          const o=ctx.createOscillator(), mix=ctx.createGain(); o.type=shape;
+          o.frequency.setValueAtTime(kind==='tropical'&&i===1?f*3:f,t); o.detune.value=det;
+          mix.gain.value=kind==='tropical'&&i===1?.18:1/detunes.length;
+          o.connect(mix); mix.connect(filter);
+          if(kind==='fm') { const mod=ctx.createOscillator(), mg=ctx.createGain(); mod.frequency.value=f*2; mg.gain.setValueAtTime(f*1.8,t); mg.gain.exponentialRampToValueAtTime(f*.06,t+d); mod.connect(mg); mg.connect(o.frequency); mod.start(t); mod.stop(t+d+.02); }
+          o.start(t);o.stop(t+d+.025);
+        });
+      }
+      worldBass(w,t,f,d,v) {
+        while(f>(w===2?200:115))f/=2;
+        if(w===0){this.playRollingBass(t,f,d,v);return;}
+        const ctx=this.ctx, g=ctx.createGain(), lp=ctx.createBiquadFilter(); lp.type='lowpass';
+        lp.Q.value=w===4?5:w===3?1.8:.8; lp.frequency.setValueAtTime(w===4?950:w===3?720:w===1?300:480,t);lp.frequency.exponentialRampToValueAtTime(w===4?135:w===3?230:150,t+d);
+        g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+        lp.connect(g);g.connect(this.sidechainGain);
+        for(const det of (w===5?[-11,11]:[0])) {const o=ctx.createOscillator();o.type=w===4?'square':w===1?'triangle':'sawtooth';o.detune.value=det;o.frequency.setValueAtTime(w===5?f*.98:f,t);o.frequency.linearRampToValueAtTime(f,t+.05);o.connect(lp);o.start(t);o.stop(t+d+.02);}
+        if(w===5||w===3||w===1){const sub=ctx.createOscillator(),sg=ctx.createGain();sub.frequency.value=f;sg.gain.value=w===1?.82:.46;sub.connect(sg);sg.connect(g);sub.start(t);sub.stop(t+d+.02);}
+      }
+      worldNoise(t,d,v,cut,type='bandpass',wet=false) {
+        const ctx=this.ctx;
+        if(!this.noiseBuffer){this.noiseBuffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);const a=this.noiseBuffer.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;}
+        const src=ctx.createBufferSource(), f=ctx.createBiquadFilter(), g=ctx.createGain();src.buffer=this.noiseBuffer;f.type=type;f.frequency.value=cut;f.Q.value=.85;
+        g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.005);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+        src.connect(f);f.connect(g);g.connect(this.musicGain);if(wet)g.connect(this.reverbSend);src.start(t,Math.random()*.5);src.stop(t+d+.015);
+      }
+      worldKick(w,t,v) {
+        if(w===0||w===3){this.playDeepHouseKick(t,v);return;}
+        const o=this.ctx.createOscillator(),g=this.ctx.createGain(),d=w===5?.15:.23;
+        o.frequency.setValueAtTime(w===2?145:105,t);o.frequency.exponentialRampToValueAtTime(w===5?49:46,t+.075);
+        g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.005);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(this.musicGain);o.start(t);o.stop(t+d+.02);
+        if(w===4||w===5)this.worldNoise(t,.025,v*.13,3300,'highpass');
+      }
+      worldSnare(w,t,v) {
+        if(w===0||w===1){this.playOrganicClap(t,v*.8);return;}
+        this.worldNoise(t,w===2?.19:w===5?.115:.095,v,w===5?2250:1650,'bandpass',false);
+        // Short, gated noise tail for the eighties kit (no long reverb wash).
+        if(w===2)this.worldNoise(t+.028,.21,v*.6,1000,'bandpass');
+        if(w===5||w===4)this.worldNoise(t,.038,v*.55,5500,'highpass');
       }
 
       // -----------------------------------------------------------------------
@@ -1716,45 +1757,24 @@
       }
 
       playRotate(type, rot) {
-        this.playPieceMotif(type, rot, 0.24, 0.10, 'reverb');
+        this.beatPulse=Math.max(this.beatPulse,.40);
+        if(!this.ctx||this.isMuted)return;
+        const c=this.currentAudibleChord(), f=c.chord[rot%c.chord.length]*2;
+        this.worldTone(this.getWorld().lead,this.ctx.currentTime,f,.16,.095,0,this.sfxGain);
       }
-
-      playLock(type) {
-        if (!this.ctx || this.isMuted) return;
-        try {
-          const def = TETROMINOES[type];
-          if (!def) return;
-          const chordObj = this.getCurrentChord();
-          const now = this.ctx.currentTime;
-          this.weavePieceIntoSong(type);
-          [0, 2].forEach((offset, i) => {
-            const deg = def.degreePattern[offset % def.degreePattern.length];
-            const freq = chordObj.scale[deg % chordObj.scale.length] * (def.octaveShift > 1 ? 1 : def.octaveShift);
-            this.playInstrumentNote(def.instrument, freq, now + i * 0.06, 0.34, 0.092, 'reverb');
-          });
-        } catch (e) {}
+      playLock(type, hard=false) {
+        this.beatPulse=Math.max(this.beatPulse,hard?1:.78);
+        if(!this.ctx||this.isMuted)return;
+        this.weavePieceIntoSong(type);
+        const t=this.ctx.currentTime,c=this.currentAudibleChord(), def=TETROMINOES[type];
+        const f=c.chord[(def?def.degreePattern[0]:0)%c.chord.length]*2;
+        this.worldTone(this.getWorld().lead,t,f,hard?.28:.18,hard?.13:.085,0,this.sfxGain);
+        const o=this.ctx.createOscillator(),g=this.ctx.createGain();let root=c.root;while(root>82)root/=2;
+        o.frequency.setValueAtTime(root*1.5,t);o.frequency.exponentialRampToValueAtTime(root,t+.08);
+        g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(hard?.22:.12,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.19);
+        o.connect(g);g.connect(this.sfxGain);o.start(t);o.stop(t+.21);
       }
-
-      playHardDrop() {
-        if (!this.ctx || this.isMuted) return;
-        try {
-          const now = this.ctx.currentTime;
-          const chordObj = this.getCurrentChord();
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(chordObj.root * 2, now);
-          osc.frequency.exponentialRampToValueAtTime(chordObj.root, now + 0.15);
-          gain.gain.setValueAtTime(0.0001, now);
-          gain.gain.linearRampToValueAtTime(0.24, now + 0.009);
-          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.22);
-          osc.connect(gain);
-          gain.connect(this.sfxGain);
-          gain.connect(this.reverbSend);
-          osc.start(now);
-          osc.stop(now + 0.24);
-        } catch (e) {}
-      }
+      playHardDrop() { this.beatPulse=Math.max(this.beatPulse,1); }
 
       // Al completar líneas: floreo de guitarra española + destello de arpa cuantizados al compás
       playLineClear(count = 1) {
@@ -1768,7 +1788,8 @@
           for (let i = 0; i < steps; i++) {
             const freq = notes[i % notes.length];
             const noteTime = start + i * subDur;
-            this.playNylonGuitar(noteTime, freq, 0.9, 0.15, (i % 2 === 0 ? -0.24 : 0.24));
+            if(this.getWorld().lead==='silk')this.playNylonGuitar(noteTime,freq,.7,.105,(i%2===0?-.24:.24));
+            else this.worldTone(this.getWorld().lead,noteTime,freq,.32,.085,(i%2===0?-.24:.24),this.sfxGain);
             this.playInstrumentNote('glassHarp', freq * 2, noteTime, 0.45, 0.072, 'reverb');
           }
           if (count >= 2) {
@@ -1779,6 +1800,10 @@
 
       sample(dt) {
         this.beatPulse = Math.max(0, this.beatPulse - dt * 2.4);
+        if(this.ctx){const now=this.ctx.currentTime;
+          while(this.beatEvents.length&&this.beatEvents[0].time<=now) this.beatPulse=Math.max(this.beatPulse,this.beatEvents.shift().power);
+          while(this.chordEvents.length&&this.chordEvents[0].time<=now) this.audibleChord=this.chordEvents.shift().chord;
+        }
         if (this.analyser && this.freqData && this.isRunning && !this.isMuted) {
           this.analyser.getByteFrequencyData(this.freqData);
           let b = 0, m = 0, h = 0;
@@ -3201,6 +3226,11 @@ void main(){
         label: 'DIFÍCIL', base: 600, perLevel: 62, min: 90, wave: 1.5, linesPerLevel: 6,
         veil: 0.08, inner: 0.06, ghost: 0, lockDelay: 0.34, scoreMult: 2.2, bgGain: 1.2,
         desc: 'Fondo a plena luz, piezas transparentes, sin pieza fantasma y picos de velocidad altos. Puntos ×2,2.'
+      },
+      relax: {
+        label: 'RELAX', base: 760, perLevel: 56, min: 150, wave: 1.0, linesPerLevel: 6,
+        veil: 0.34, inner: 0.3, ghost: 0.45, lockDelay: 0.45, scoreMult: 1, bgGain: 1,
+        desc: 'Ciclo de niveles 1 a 5 y de 5 a 1.'
       }
     };
     let difficultyKey = 'medium';
@@ -3287,8 +3317,6 @@ void main(){
     const finalLevelEl = document.getElementById('finalLevel');
     const finalLinesEl = document.getElementById('finalLines');
     const newBestEl = document.getElementById('newBest');
-    const bestLineEl = document.getElementById('bestLine');
-    const diffDescEl = document.getElementById('diffDesc');
     const levelToastEl = document.getElementById('levelToast');
     const toastLevelEl = document.getElementById('toastLevel');
     const toastTitleEl = document.getElementById('toastTitle');
@@ -3296,7 +3324,7 @@ void main(){
 
     // Récords por dificultad (si el almacenamiento no está disponible, simplemente no se guardan)
     const BEST_KEY = 'neonPulse.best.v2';
-    let bestScores = { easy: 0, medium: 0, hard: 0 };
+    let bestScores = { easy: 0, medium: 0, hard: 0, relax: 0 };
     try {
       const saved = JSON.parse(localStorage.getItem(BEST_KEY) || 'null');
       if (saved && typeof saved === 'object') bestScores = Object.assign(bestScores, saved);
@@ -3314,9 +3342,6 @@ void main(){
       difficultyKey = key;
       diff = DIFFICULTIES[key];
       document.querySelectorAll('.diff-btn').forEach((b) => b.classList.toggle('active', b.dataset.diff === key));
-      diffDescEl.textContent = diff.desc;
-      const best = bestScores[key] || 0;
-      bestLineEl.textContent = best > 0 ? 'RÉCORD ' + diff.label + ': ' + best.toLocaleString('es-ES') : '';
       boardCanvas.style.background = 'rgba(0, 0, 0, ' + diff.veil + ')';
       bgVisuals.gain = diff.bgGain;
     }
@@ -3456,6 +3481,42 @@ void main(){
       }
     }
 
+    const frameEl=document.getElementById('neonFrame');
+    const frameRects=[...frameEl.querySelectorAll('rect')];
+    let frameWidth=0,frameHeight=0,framePhase=0,frameFlash=0,frameColor='#00f3ff';
+    let pulseRings=[];
+    function piecePulse(piece,power) {
+      const {matrix,x,y,color}=piece;let sx=0,sy=0,n=0;
+      matrix.forEach((row,r)=>row.forEach((v,c)=>{if(v){sx+=x+c+.5;sy+=y+r+.5;n++;}}));
+      if(!n)return;
+      const px=sx/n*cellSize, py=Math.max(cellSize*.35,sy/n*cellSize);
+      const life=power>.7?.42:.29;
+      pulseRings.push({x:px,y:py,color,power,life,maxLife:life});if(pulseRings.length>12)pulseRings.shift();
+      for(let i=0;i<(power>.7?14:7);i++){const a=i*2.39996, speed=(50+Math.random()*100)*power; particles.push({x:px,y:py,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,color,size:1.5,life:.27,maxLife:.27});}
+      if(particles.length>320)particles.splice(0,particles.length-320);
+      frameColor=color;frameFlash=Math.max(frameFlash,power);
+      audioEngine.beatPulse=Math.max(audioEngine.beatPulse,power);
+      if(power>.7)bgVisuals.triggerBurst(color,power*.48);
+    }
+    function drawPulseRings(dt){
+      bCtx.save();bCtx.globalCompositeOperation='lighter';
+      for(let i=pulseRings.length-1;i>=0;i--){const r=pulseRings[i];r.life-=dt;if(r.life<=0){pulseRings.splice(i,1);continue;}
+        const k=1-r.life/r.maxLife;bCtx.globalAlpha=(1-k)*.65*r.power;bCtx.strokeStyle=r.color;bCtx.lineWidth=1.5;bCtx.beginPath();bCtx.arc(r.x,r.y,cellSize*(.35+k*(1.4+r.power)),0,Math.PI*2);bCtx.stroke();}
+      bCtx.restore();
+    }
+    function animateNeonFrame(dt){
+      const w=frameEl.clientWidth,h=frameEl.clientHeight;
+      if(w!==frameWidth||h!==frameHeight){frameWidth=w;frameHeight=h;for(const r of frameRects){r.setAttribute('x','1');r.setAttribute('y','1');r.setAttribute('width',Math.max(0,w-2));r.setAttribute('height',Math.max(0,h-2));r.setAttribute('rx',Math.min(22,w/4,h/4));}}
+      const bpm=audioEngine.bpm||112;
+      if(audioEngine.isRunning&&audioEngine.ctx) framePhase=((audioEngine.ctx.currentTime-audioEngine.musicOrigin)*bpm/60*12.5+1000)%100;
+      else framePhase=(framePhase+dt*10)%100;
+      frameFlash=Math.max(0,frameFlash-dt*2.6);
+      const theme=LEVEL_THEMES[((isPlaying?level:demoLevel)-1)%LEVEL_THEMES.length];
+      frameEl.style.color=frameFlash>.05?frameColor:theme.burstColor;
+      frameRects[0].style.opacity=String(.34+audioEngine.beatPulse*.23+frameFlash*.39);
+      frameRects[1].style.strokeDashoffset=String(-framePhase);
+      frameRects[2].style.strokeDashoffset=String(50-framePhase);
+    }
     function rotatePiece(dir = 1) {
       if (!currentPiece || clearingRows.length > 0) return;
       let rotated = rotateMatrix(currentPiece.matrix);
@@ -3469,6 +3530,7 @@ void main(){
           currentPiece.rotIndex = (currentPiece.rotIndex + (dir < 0 ? 3 : 1)) % 4;
           refreshLockDelay();
           audioEngine.playRotate(currentPiece.type, currentPiece.rotIndex);
+          piecePulse(currentPiece,.43);
           return;
         }
       }
@@ -3512,7 +3574,7 @@ void main(){
       spawnTrail(currentPiece, startY);
       spawnSparks(currentPiece);
       vibrate(12);
-      lockPiece();
+      lockPiece(true);
     }
 
     function holdCurrentPiece() {
@@ -3527,7 +3589,7 @@ void main(){
       drawMiniCanvas(hCtx, holdPieceType);
     }
 
-    function lockPiece() {
+    function lockPiece(hard=false) {
       const { matrix, x, y, color, type } = currentPiece;
       const cells = [];
       for (let r = 0; r < matrix.length; r++) {
@@ -3540,7 +3602,8 @@ void main(){
       }
       lockFlashes.push({ cells, life: 0.22, maxLife: 0.22 });
       piecesPlaced++;
-      audioEngine.playLock(type);
+      audioEngine.playLock(type,hard);
+      piecePulse(currentPiece,hard?1:.78);
       currentPiece = null;
       checkLines();
     }
@@ -3563,6 +3626,14 @@ void main(){
         updateStackDynamics();
         spawnPiece();
       }
+    }
+
+    // RELAX: the triangular cycle has 8 steps, with no repeated endpoint.
+    function levelForLines(totalLines, key = difficultyKey) {
+      const stage = Math.floor(totalLines / DIFFICULTIES[key].linesPerLevel);
+      if (key !== 'relax') return stage + 1;
+      const phase = stage % 8;
+      return 1 + (phase <= 4 ? phase : 8 - phase);
     }
 
     function finishLineClear() {
@@ -3614,8 +3685,8 @@ void main(){
         big: count >= 4
       });
 
-      const newLevel = Math.floor(lines / diff.linesPerLevel) + 1;
-      const leveledUp = newLevel > level;
+      const newLevel = levelForLines(lines);
+      const leveledUp = newLevel !== level;
       level = newLevel;
 
       clearingRows = [];
@@ -4117,6 +4188,8 @@ void main(){
         bCtx.restore();
       }
 
+      drawPulseRings(dt);
+
       // Textos flotantes de puntuación
       for (let i = popups.length - 1; i >= 0; i--) {
         const p = popups[i];
@@ -4185,6 +4258,7 @@ void main(){
       clearingRows = [];
       clearTimer = 0;
       particles = [];
+      pulseRings = [];
       trails = [];
       lockFlashes = [];
       popups = [];
@@ -4295,6 +4369,8 @@ void main(){
       }
 
       drawGame(dt);
+      animateNeonFrame(dt);
+      if(bpmEl.textContent!==String(audioEngine.bpm))bpmEl.textContent=audioEngine.bpm;
       requestAnimationFrame(mainLoop);
     }
 
