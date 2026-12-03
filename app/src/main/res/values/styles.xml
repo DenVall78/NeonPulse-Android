@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="neon_black">#000000</color>
+    <color name="neon_icon_bg">#05060F</color>
+
+    <style name="NeonPulseTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/neon_black</item>
+        <item name="android:statusBarColor">@color/neon_black</item>
+        <item name="android:navigationBarColor">@color/neon_black</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>

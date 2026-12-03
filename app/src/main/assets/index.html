@@ -1,0 +1,4512 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>NEON PULSE — Tetris Psicodélico</title>
+  <!-- Fuente opcional: si no hay conexión (p. ej. dentro del APK) se usa la fuente del sistema -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <style>
+    /* =========================================================
+       NEON PULSE — INTERFAZ A PANTALLA COMPLETA (SIN DEPENDENCIAS)
+       ========================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background-color: #000000;
+      color: #ffffff;
+      font-family: 'Orbitron', 'Eurostile', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+      touch-action: none;
+    }
+
+    button { font-family: inherit; }
+    .hidden { display: none !important; }
+
+    /* Fondo de fractales a pantalla completa (WebGL) y respaldo Canvas 2D */
+    #bgGL, #bgCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* Capa de juego: HUD arriba, tablero ocupando todo lo demás */
+    #app {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-bottom, 0px));
+      transition: opacity 0.5s ease;
+    }
+    body.in-menu #app { opacity: 0; pointer-events: none; }
+
+    /* ---------- HUD compacto ---------- */
+    #hud {
+      position: relative;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: calc(5px + max(env(safe-area-inset-top, 0px), var(--safe-top, 0px))) calc(8px + env(safe-area-inset-right, 0px)) 7px calc(8px + env(safe-area-inset-left, 0px));
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.78), rgba(0, 0, 0, 0.42));
+      border-bottom: 1px solid rgba(0, 243, 255, 0.2);
+    }
+
+    .hud-stat { display: flex; flex-direction: column; line-height: 1.05; min-width: 0; }
+    .hud-stat.grow { flex: 1 1 auto; }
+    .hud-label { font-size: 8px; letter-spacing: 0.1em; opacity: 0.75; }
+    .hud-value { font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    #scoreVal { font-size: 18px; }
+
+    .c-cyan { color: #7df9ff; }
+    .c-magenta { color: #ff9dff; }
+    .c-green { color: #8dffb8; }
+    .neon-cyan { color: #e6ffff; text-shadow: 0 0 6px #00f3ff, 0 0 14px #00f3ff; }
+    .neon-magenta { color: #ffe6ff; text-shadow: 0 0 6px #ff00ff, 0 0 14px #ff00ff; }
+    .neon-green { color: #e6ffef; text-shadow: 0 0 6px #00ff66, 0 0 14px #00ff66; }
+
+    .mini-box {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 4px 3px;
+      border-radius: 9px;
+      background: rgba(0, 0, 0, 0.5);
+      border: 1px solid rgba(0, 243, 255, 0.4);
+    }
+    .mini-box span { font-size: 7px; letter-spacing: 0.16em; line-height: 1; margin-bottom: 2px; }
+    .mini-box canvas { display: block; }
+    #holdBoxBtn { cursor: pointer; border-color: rgba(255, 0, 255, 0.5); }
+    #holdBoxBtn:active { background: rgba(255, 0, 255, 0.25); }
+
+    .hud-btn {
+      flex-shrink: 0;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.5);
+      border: 1.5px solid rgba(0, 243, 255, 0.6);
+      color: #00f3ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .hud-btn:active { transform: scale(0.9); background: rgba(0, 243, 255, 0.25); }
+    .hud-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* Medidor de ritmo: se llena con la tensión y se vacía en los respiros */
+    #tensionBar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.07);
+      overflow: hidden;
+    }
+    #tensionFill {
+      width: 100%;
+      height: 100%;
+      transform-origin: left center;
+      transform: scaleX(0);
+      background: linear-gradient(90deg, #00f3ff 0%, #b14bff 45%, #ff00ff 70%, #ff2a5f 100%);
+      box-shadow: 0 0 10px rgba(255, 0, 255, 0.8);
+    }
+
+    /* ---------- Escenario y tablero ---------- */
+    #stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    /* El tablero es una ventana: el fondo de fractales se ve a través de él y de las piezas */
+    #boardCanvas {
+      position: absolute;
+      display: block;
+      background: rgba(0, 0, 0, 0.34);
+      touch-action: none;
+    }
+    body.framed #boardCanvas {
+      border-radius: 10px;
+      outline: 2px solid rgba(0, 243, 255, 0.8);
+      box-shadow: 0 0 18px rgba(0, 243, 255, 0.4), 0 0 44px rgba(255, 0, 255, 0.16);
+    }
+
+    #levelToast {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px) scale(0.92);
+      z-index: 20;
+      pointer-events: none;
+      opacity: 0;
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.72);
+      border: 1px solid rgba(0, 243, 255, 0.7);
+      box-shadow: 0 0 18px rgba(0, 243, 255, 0.45);
+      text-align: center;
+      white-space: nowrap;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    #levelToast.show { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+    #toastLevel { font-size: 9px; letter-spacing: 0.28em; color: #7df9ff; }
+    #toastTitle { font-size: 13px; font-weight: 900; letter-spacing: 0.14em; }
+
+    /* Leyenda de teclado (solo PC) */
+    #keyLegend {
+      position: fixed;
+      left: 14px;
+      bottom: 12px;
+      z-index: 11;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      line-height: 1.7;
+      color: rgba(200, 250, 255, 0.72);
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(0, 243, 255, 0.22);
+      border-radius: 10px;
+      padding: 8px 12px;
+      pointer-events: none;
+    }
+    #keyLegend b { color: #00f3ff; font-weight: 700; }
+    body.in-menu #keyLegend, body.touch #keyLegend { display: none; }
+    @media (max-width: 900px) { #keyLegend { display: none; } }
+
+    /* En pantallas anchas el HUD es una cápsula centrada sobre el tablero */
+    @media (min-width: 720px) {
+      #hud {
+        width: min(560px, 100% - 24px);
+        margin: 8px auto 0;
+        border: 1px solid rgba(0, 243, 255, 0.28);
+        border-radius: 14px;
+        padding: 7px 12px 8px;
+        gap: 10px;
+        background: rgba(0, 0, 0, 0.55);
+      }
+      #tensionBar { left: 12px; right: 12px; bottom: 2px; border-radius: 2px; }
+      .hud-label { font-size: 9px; }
+      .hud-value { font-size: 17px; }
+      #scoreVal { font-size: 20px; }
+    }
+
+    /* ---------- Pantallas superpuestas ---------- */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: calc(18px + env(safe-area-inset-top, 0px)) 20px calc(18px + env(safe-area-inset-bottom, 0px));
+      text-align: center;
+      background: rgba(0, 0, 0, 0.46);
+      transition: opacity 0.35s ease;
+      overflow: hidden;
+    }
+    .overlay.overlay-hidden { opacity: 0; pointer-events: none; }
+    #pauseOverlay, #gameOverOverlay { background: rgba(0, 0, 0, 0.64); }
+
+    /* Presentación: la pantalla nace en negro y se abre al fondo de fractales */
+    #startOverlay { background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.3) 70%, rgba(0, 0, 0, 0.12) 100%); }
+    #introCurtain {
+      position: absolute;
+      inset: 0;
+      background: #000;
+      pointer-events: none;
+      animation: curtainOpen 1.6s ease-out 0.15s both;
+    }
+    @keyframes curtainOpen { from { opacity: 1; } to { opacity: 0; } }
+
+    .intro { position: relative; width: 100%; max-width: 460px; display: flex; flex-direction: column; align-items: center; }
+    .rise { opacity: 0; animation: riseIn 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+    @keyframes riseIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+    .intro-kicker { font-size: 10px; letter-spacing: 0.42em; color: #7df9ff; margin-bottom: 10px; animation-delay: 1.5s; }
+    .logo {
+      margin: 0 0 8px;
+      font-size: clamp(44px, 15vw, 92px);
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      line-height: 0.98;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .logo span { display: block; opacity: 0; }
+    .logo-a { color: #e6ffff; text-shadow: 0 0 8px #00f3ff, 0 0 22px #00f3ff, 0 0 48px rgba(0, 243, 255, 0.6); animation: neonOn 1.3s linear 0.5s both, logoBreathA 2.4s ease-in-out 2s infinite; }
+    .logo-b { color: #ffe6ff; text-shadow: 0 0 8px #ff00ff, 0 0 22px #ff00ff, 0 0 48px rgba(255, 0, 255, 0.6); animation: neonOn 1.3s linear 0.95s both, logoBreathB 2.4s ease-in-out 2.4s infinite; }
+    @keyframes neonOn {
+      0% { opacity: 0; }
+      8% { opacity: 1; }
+      14% { opacity: 0.15; }
+      22% { opacity: 1; }
+      30% { opacity: 0.3; }
+      36% { opacity: 1; }
+      58% { opacity: 1; }
+      62% { opacity: 0.5; }
+      66%, 100% { opacity: 1; }
+    }
+    @keyframes logoBreathA { 0%, 100% { text-shadow: 0 0 8px #00f3ff, 0 0 22px #00f3ff, 0 0 48px rgba(0, 243, 255, 0.6); } 50% { text-shadow: 0 0 12px #00f3ff, 0 0 34px #00f3ff, 0 0 76px rgba(0, 243, 255, 0.85); } }
+    @keyframes logoBreathB { 0%, 100% { text-shadow: 0 0 8px #ff00ff, 0 0 22px #ff00ff, 0 0 48px rgba(255, 0, 255, 0.6); } 50% { text-shadow: 0 0 12px #ff00ff, 0 0 34px #ff00ff, 0 0 76px rgba(255, 0, 255, 0.85); } }
+
+    .intro-tag { font-size: 11px; letter-spacing: 0.06em; line-height: 1.6; color: rgba(220, 250, 255, 0.88); max-width: 320px; margin-bottom: 20px; animation-delay: 1.9s; }
+
+    .diff-row { display: flex; gap: 8px; width: 100%; max-width: 360px; margin-bottom: 8px; animation-delay: 2.15s; }
+    .diff-btn {
+      flex: 1 1 0;
+      padding: 11px 4px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1.5px solid rgba(0, 243, 255, 0.4);
+      color: rgba(200, 250, 255, 0.8);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: all 0.18s ease;
+    }
+    .diff-btn.active { color: #fff; border-color: #ff00ff; background: rgba(255, 0, 255, 0.22); box-shadow: 0 0 16px rgba(255, 0, 255, 0.6), inset 0 0 10px rgba(255, 0, 255, 0.25); }
+    .diff-desc { min-height: 30px; margin: 0 0 16px; font-size: 10px; letter-spacing: 0.04em; line-height: 1.5; color: rgba(220, 250, 255, 0.8); max-width: 340px; animation-delay: 2.25s; }
+
+    @keyframes pulseBtn {
+      0%, 100% { box-shadow: 0 0 14px rgba(0, 243, 255, 0.7), 0 0 32px rgba(255, 0, 255, 0.45); transform: scale(1); }
+      50% { box-shadow: 0 0 24px rgba(0, 243, 255, 1), 0 0 50px rgba(255, 0, 255, 0.75); transform: scale(1.04); }
+    }
+    .cta-btn {
+      background: rgba(0, 0, 0, 0.65);
+      border: 2px solid #00f3ff;
+      color: #e6ffff;
+      border-radius: 16px;
+      padding: 15px 44px;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.2em;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .cta-btn.pulse { animation: pulseBtn 2s infinite ease-in-out; }
+    .cta-btn.small { padding: 12px 22px; font-size: 12px; letter-spacing: 0.14em; }
+    .cta-btn.alt { border-color: #ff00ff; color: #ffe6ff; }
+    .cta-btn:active { transform: scale(0.95); }
+    .cta-wrap { animation-delay: 2.4s; }
+
+    .best-line { margin-top: 12px; font-size: 10px; letter-spacing: 0.18em; color: #8dffb8; min-height: 14px; animation-delay: 2.55s; }
+
+    .howto {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      width: 100%;
+      max-width: 380px;
+      animation-delay: 2.7s;
+    }
+    .howto.keys { grid-template-columns: repeat(3, 1fr); max-width: 420px; }
+    .howto div {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 8px 2px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.42);
+      border: 1px solid rgba(0, 243, 255, 0.18);
+      font-size: 8px;
+      letter-spacing: 0.08em;
+      color: rgba(220, 250, 255, 0.85);
+    }
+    .howto svg { width: 22px; height: 22px; fill: none; stroke: #00f3ff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .howto b { color: #00f3ff; font-size: 10px; letter-spacing: 0.06em; }
+    body.touch .howto.keys, body:not(.touch) .howto.touch { display: none; }
+
+    .overlay h2 { margin: 0 0 6px; font-size: clamp(30px, 10vw, 56px); font-weight: 900; letter-spacing: 0.12em; }
+    .overlay .sub { font-size: 10px; letter-spacing: 0.36em; margin-bottom: 8px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
+    .stats { display: flex; gap: 26px; margin: 14px 0 4px; }
+    .stats div { display: flex; flex-direction: column; gap: 3px; }
+    .stats span:first-child { font-size: 9px; letter-spacing: 0.2em; }
+    .stats span:last-child { font-size: 26px; font-weight: 900; }
+    #newBest { font-size: 11px; letter-spacing: 0.26em; color: #8dffb8; text-shadow: 0 0 10px #00ff66; min-height: 16px; margin-top: 8px; }
+
+    @media (max-height: 620px) {
+      .howto { display: none !important; }
+      .intro-tag { margin-bottom: 12px; }
+    }
+  </style>
+</head>
+<body class="in-menu">
+
+  <!-- Fondo de fractales reactivo al audio (GPU) + respaldo 2D -->
+  <canvas id="bgGL"></canvas>
+  <canvas id="bgCanvas" class="hidden"></canvas>
+
+  <div id="app">
+    <!-- HUD: toda la información en una sola franja para dar el máximo de pantalla a las piezas -->
+    <header id="hud">
+      <div class="hud-stat grow">
+        <span class="hud-label c-cyan">PUNTOS</span>
+        <span id="scoreVal" class="hud-value neon-cyan">0</span>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label c-magenta">NIVEL</span>
+        <span id="levelVal" class="hud-value neon-magenta">1</span>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label c-green">BPM</span>
+        <span id="bpmVal" class="hud-value neon-green">106</span>
+      </div>
+      <div id="holdBoxBtn" class="mini-box" title="Guardar pieza (C / Shift)">
+        <span class="c-magenta">HOLD</span>
+        <canvas id="holdCanvas"></canvas>
+      </div>
+      <div class="mini-box">
+        <span class="c-cyan">SIG</span>
+        <canvas id="nextCanvas"></canvas>
+      </div>
+      <button id="btnMute" class="hud-btn" aria-label="Sonido">
+        <svg id="iconSoundOn" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/></svg>
+        <svg id="iconSoundOff" class="hidden" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/></svg>
+      </button>
+      <button id="btnPause" class="hud-btn" aria-label="Pausa">
+        <svg id="iconPause" viewBox="0 0 24 24"><path d="M10 4H6v16h4V4zM18 4h-4v16h4V4z"/></svg>
+        <svg id="iconPlay" class="hidden" viewBox="0 0 24 24"><path d="M5 3l14 9-14 9V3z"/></svg>
+      </button>
+      <div id="tensionBar"><div id="tensionFill"></div></div>
+    </header>
+
+    <!-- Escenario: el tablero ocupa todo el ancho en móvil vertical; se juega con gestos sobre toda esta zona -->
+    <main id="stage">
+      <canvas id="boardCanvas"></canvas>
+      <div id="levelToast">
+        <div id="toastLevel">NIVEL 1</div>
+        <div id="toastTitle" class="neon-cyan">LUCES DE NEÓN</div>
+      </div>
+    </main>
+  </div>
+
+  <div id="keyLegend">
+    <b>← →</b> MOVER · <b>↑ / X</b> GIRAR · <b>Z</b> GIRAR ←<br>
+    <b>↓</b> BAJAR · <b>ESPACIO</b> CAÍDA · <b>C</b> GUARDAR<br>
+    <b>P</b> PAUSA · <b>M</b> SONIDO · <b>F</b> PANTALLA COMPLETA
+  </div>
+
+  <!-- PRESENTACIÓN -->
+  <div id="startOverlay" class="overlay">
+    <div id="introCurtain"></div>
+    <div class="intro">
+      <div class="intro-kicker rise">EXPERIENCIA AUDIOVISUAL</div>
+      <h1 class="logo"><span class="logo-a">NEON</span><span class="logo-b">PULSE</span></h1>
+      <div class="intro-tag rise">Piezas de neón cayendo sobre fractales que laten con la música. El ritmo aprieta… y siempre vuelve a darte un respiro.</div>
+
+      <div class="diff-row rise">
+        <button class="diff-btn" data-diff="easy">FÁCIL</button>
+        <button class="diff-btn active" data-diff="medium">MEDIO</button>
+        <button class="diff-btn" data-diff="hard">DIFÍCIL</button>
+      </div>
+      <p id="diffDesc" class="diff-desc rise"></p>
+
+      <div class="cta-wrap rise"><button id="btnStart" class="cta-btn pulse">JUGAR</button></div>
+      <div id="bestLine" class="best-line rise"></div>
+
+      <div class="howto touch rise">
+        <div><svg viewBox="0 0 24 24"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg>DESLIZA<br>MOVER</div>
+        <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" opacity="0.5"/></svg>TOCA<br>GIRAR</div>
+        <div><svg viewBox="0 0 24 24"><path d="M12 4v14M7 13l5 5 5-5"/></svg>ARRASTRA ↓<br>BAJAR</div>
+        <div><svg viewBox="0 0 24 24"><path d="M12 3v12M6 10l6 6 6-6M5 21h14"/></svg>LATIGAZO ↓<br>CAÍDA</div>
+        <div><svg viewBox="0 0 24 24"><path d="M12 20V6M7 11l5-5 5 5"/></svg>DESLIZA ↑<br>GUARDAR</div>
+      </div>
+      <div class="howto keys rise">
+        <div><b>← →</b>MOVER</div>
+        <div><b>↑</b>GIRAR</div>
+        <div><b>↓</b>BAJAR</div>
+        <div><b>ESPACIO</b>CAÍDA</div>
+        <div><b>C</b>GUARDAR</div>
+        <div><b>P</b>PAUSA</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUSA -->
+  <div id="pauseOverlay" class="overlay overlay-hidden">
+    <h2 class="neon-cyan">PAUSA</h2>
+    <div class="btn-row">
+      <button id="btnResume" class="cta-btn small pulse">CONTINUAR</button>
+      <button id="btnRestartPause" class="cta-btn small alt">REINICIAR</button>
+      <button id="btnMenuPause" class="cta-btn small alt">MENÚ</button>
+    </div>
+  </div>
+
+  <!-- FIN DE PARTIDA -->
+  <div id="gameOverOverlay" class="overlay overlay-hidden">
+    <div class="sub c-magenta">SECUENCIA COMPLETADA</div>
+    <h2 class="neon-magenta">FIN DEL PULSO</h2>
+    <div class="stats">
+      <div><span class="c-cyan">PUNTOS</span><span id="finalScore" class="neon-cyan">0</span></div>
+      <div><span class="c-magenta">NIVEL</span><span id="finalLevel" class="neon-magenta">1</span></div>
+      <div><span class="c-green">LÍNEAS</span><span id="finalLines" class="neon-green">0</span></div>
+    </div>
+    <div id="newBest"></div>
+    <div class="btn-row">
+      <button id="btnRestartOver" class="cta-btn small pulse">VOLVER A PULSAR</button>
+      <button id="btnMenuOver" class="cta-btn small alt">MENÚ</button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * NEON PULSE — MOTOR AUDIOVISUAL DE TETRIS (MÓVIL A PANTALLA COMPLETA + PC)
+     * =========================================================================
+     * Secciones 1, 1B y 2 (piezas, LEVEL_THEMES y NeonAudioEngine): SIN CAMBIOS.
+     */
+
+    // -------------------------------------------------------------------------
+    // 1. DEFINICIÓN DE PIEZAS DE NEÓN E INSTRUMENTOS ARMONIZADOS
+    // -------------------------------------------------------------------------
+    const TETROMINOES = {
+      I: {
+        shape: [
+          [0, 0, 0, 0],
+          [1, 1, 1, 1],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0]
+        ],
+        color: '#00f3ff',
+        instrument: 'glassHarp',
+        degreePattern: [0, 2, 4, 5],
+        octaveShift: 1
+      },
+      O: {
+        shape: [
+          [1, 1],
+          [1, 1]
+        ],
+        color: '#ffee00',
+        instrument: 'rhodes',
+        degreePattern: [0, 2, 3, 2],
+        octaveShift: 1
+      },
+      T: {
+        shape: [
+          [0, 1, 0],
+          [1, 1, 1],
+          [0, 0, 0]
+        ],
+        color: '#ff00ff',
+        instrument: 'nylonPluck',
+        degreePattern: [2, 3, 4, 2],
+        octaveShift: 1
+      },
+      S: {
+        shape: [
+          [0, 1, 1],
+          [1, 1, 0],
+          [0, 0, 0]
+        ],
+        color: '#00ff66',
+        instrument: 'marimba',
+        degreePattern: [1, 2, 4, 3],
+        octaveShift: 1
+      },
+      Z: {
+        shape: [
+          [1, 1, 0],
+          [0, 1, 1],
+          [0, 0, 0]
+        ],
+        color: '#ff2a5f',
+        instrument: 'silkFlute',
+        degreePattern: [4, 3, 2, 0],
+        octaveShift: 1
+      },
+      J: {
+        shape: [
+          [1, 0, 0],
+          [1, 1, 1],
+          [0, 0, 0]
+        ],
+        color: '#3b82f6',
+        instrument: 'warmCello',
+        degreePattern: [0, 1, 2, 3],
+        octaveShift: 0.5
+      },
+      L: {
+        shape: [
+          [0, 0, 1],
+          [1, 1, 1],
+          [0, 0, 0]
+        ],
+        color: '#ff9900',
+        instrument: 'kalimba',
+        degreePattern: [2, 4, 3, 5],
+        octaveShift: 1
+      }
+    };
+    const PIECE_KEYS = Object.keys(TETROMINOES);
+
+    // -------------------------------------------------------------------------
+    // 1B. CAPÍTULOS AUDIOVISUALES POR NIVEL (ESTILO "LUCES DE NEÓN" BALEARIC)
+    // -------------------------------------------------------------------------
+    const LEVEL_THEMES = [
+      {
+        name: 'LUCES DE NEÓN',
+        visualMode: 'sunset',
+        grooveType: 'organicHouse',
+        baseBpm: 106,
+        hueBase: 190,
+        hueAccent: 305,
+        burstColor: '#00f3ff',
+        guitarRiff: [0, -1, 2, 3, -1, 4, 3, 2, 0, -1, 1, 2, -1, 3, 2, -1],
+        bassPattern: [0, -1, -1, 0, -1, -1, 2, -1, 0, -1, 3, -1, -1, 2, -1, 1],
+        progression: [
+          { name: 'Am9', root: 55.00, chord: [110.00, 164.81, 196.00, 246.94, 261.63], scale: [220.00, 246.94, 261.63, 329.63, 392.00, 440.00] },
+          { name: 'Fmaj9', root: 87.31, chord: [130.81, 164.81, 174.61, 220.00, 261.63], scale: [220.00, 261.63, 293.66, 329.63, 349.23, 440.00] },
+          { name: 'Dm9', root: 73.42, chord: [146.83, 174.61, 220.00, 261.63, 329.63], scale: [220.00, 261.63, 293.66, 329.63, 349.23, 440.00] },
+          { name: 'Em7', root: 82.41, chord: [123.47, 164.81, 196.00, 246.94, 293.66], scale: [246.94, 293.66, 329.63, 392.00, 440.00, 493.88] }
+        ],
+        adLibPhrases: [
+          [{ deg: 3, oct: 1, dur: 0.45, v1: 'u', v2: 'o' }, { deg: 2, oct: 1, dur: 0.34, v1: 'o', v2: 'a' }, { deg: 1, oct: 1, dur: 0.38, v1: 'a', v2: 'o' }, { deg: 0, oct: 1, dur: 1.05, v1: 'o', v2: 'u' }],
+          [{ deg: 4, oct: 1, dur: 0.48, v1: 'o', v2: 'a' }, { deg: 3, oct: 1, dur: 0.36, v1: 'a', v2: 'e' }, { deg: 2, oct: 1, dur: 0.98, v1: 'e', v2: 'o' }]
+        ]
+      },
+      {
+        name: 'DEEP LAGOON',
+        visualMode: 'lagoon',
+        grooveType: 'deepBalearic',
+        baseBpm: 109,
+        hueBase: 165,
+        hueAccent: 215,
+        burstColor: '#00ffaa',
+        guitarRiff: [2, -1, 4, -1, 3, 2, -1, 0, -1, 1, 2, 4, -1, 3, 1, -1],
+        bassPattern: [0, -1, 0, -1, -1, -1, 2, -1, 0, -1, -1, 3, -1, 2, -1, -1],
+        progression: [
+          { name: 'Em9', root: 82.41, chord: [164.81, 196.00, 246.94, 293.66, 369.99], scale: [246.94, 293.66, 329.63, 369.99, 392.00, 493.88] },
+          { name: 'Cmaj9', root: 65.41, chord: [130.81, 164.81, 196.00, 246.94, 293.66], scale: [246.94, 261.63, 293.66, 329.63, 392.00, 493.88] },
+          { name: 'Am9', root: 55.00, chord: [110.00, 164.81, 196.00, 246.94, 261.63], scale: [220.00, 246.94, 261.63, 329.63, 392.00, 440.00] },
+          { name: 'Bm7', root: 61.74, chord: [123.47, 146.83, 185.00, 220.00, 293.66], scale: [220.00, 246.94, 293.66, 369.99, 440.00, 493.88] }
+        ],
+        adLibPhrases: [
+          [{ deg: 2, oct: 1, dur: 0.42, v1: 'u', v2: 'o' }, { deg: 4, oct: 1, dur: 0.48, v1: 'o', v2: 'a' }, { deg: 3, oct: 1, dur: 0.96, v1: 'a', v2: 'o' }],
+          [{ deg: 4, oct: 1, dur: 0.36, v1: 'e', v2: 'a' }, { deg: 2, oct: 1, dur: 0.34, v1: 'a', v2: 'o' }, { deg: 0, oct: 1, dur: 0.94, v1: 'o', v2: 'u' }]
+        ]
+      },
+      {
+        name: 'VELVET HORIZON',
+        visualMode: 'velvet',
+        grooveType: 'sunsetDrive',
+        baseBpm: 112,
+        hueBase: 280,
+        hueAccent: 42,
+        burstColor: '#ff00ff',
+        guitarRiff: [0, 2, -1, 4, 3, -1, 2, 1, -1, 2, 3, -1, 5, 4, 2, -1],
+        bassPattern: [0, -1, -1, 0, -1, 2, -1, 0, -1, -1, 3, -1, 2, -1, 1, -1],
+        progression: [
+          { name: 'Dm9', root: 73.42, chord: [146.83, 174.61, 220.00, 261.63, 329.63], scale: [220.00, 261.63, 293.66, 329.63, 349.23, 440.00] },
+          { name: 'Bbmaj9', root: 58.27, chord: [116.54, 146.83, 174.61, 220.00, 261.63], scale: [233.08, 261.63, 293.66, 349.23, 440.00, 466.16] },
+          { name: 'Gm9', root: 98.00, chord: [146.83, 174.61, 196.00, 233.08, 293.66], scale: [233.08, 293.66, 349.23, 392.00, 440.00, 466.16] },
+          { name: 'A7sus4', root: 55.00, chord: [110.00, 146.83, 164.81, 196.00, 220.00], scale: [220.00, 261.63, 293.66, 329.63, 392.00, 440.00] }
+        ],
+        adLibPhrases: [
+          [{ deg: 4, oct: 1, dur: 0.36, v1: 'a', v2: 'e' }, { deg: 3, oct: 1, dur: 0.32, v1: 'e', v2: 'a' }, { deg: 2, oct: 1, dur: 0.38, v1: 'a', v2: 'o' }, { deg: 0, oct: 1, dur: 0.92, v1: 'o', v2: 'u' }],
+          [{ deg: 2, oct: 1, dur: 0.30, v1: 'o', v2: 'a' }, { deg: 3, oct: 1, dur: 0.34, v1: 'a', v2: 'e' }, { deg: 4, oct: 1, dur: 0.98, v1: 'e', v2: 'a' }]
+        ]
+      },
+      {
+        name: 'AURORA DRIFT',
+        visualMode: 'aurora',
+        grooveType: 'organicHouse',
+        baseBpm: 114,
+        hueBase: 135,
+        hueAccent: 255,
+        burstColor: '#00ff66',
+        guitarRiff: [4, -1, 3, 2, -1, 0, 2, -1, 3, -1, 4, 5, -1, 3, 2, -1],
+        bassPattern: [0, -1, -1, 0, -1, -1, 3, -1, 0, -1, 2, -1, -1, 3, -1, 2],
+        progression: [
+          { name: 'Fm9', root: 87.31, chord: [174.61, 207.65, 261.63, 311.13, 392.00], scale: [261.63, 311.13, 349.23, 392.00, 415.30, 523.25] },
+          { name: 'Dbmaj9', root: 69.30, chord: [138.59, 174.61, 207.65, 261.63, 311.13], scale: [261.63, 277.18, 311.13, 349.23, 415.30, 523.25] },
+          { name: 'Bbm9', root: 58.27, chord: [116.54, 138.59, 174.61, 207.65, 261.63], scale: [233.08, 261.63, 277.18, 349.23, 415.30, 466.16] },
+          { name: 'Cm7', root: 65.41, chord: [130.81, 155.56, 196.00, 233.08, 293.66], scale: [233.08, 261.63, 311.13, 349.23, 392.00, 466.16] }
+        ],
+        adLibPhrases: [
+          [{ deg: 3, oct: 1, dur: 0.44, v1: 'u', v2: 'a' }, { deg: 4, oct: 1, dur: 0.36, v1: 'a', v2: 'e' }, { deg: 2, oct: 1, dur: 0.96, v1: 'e', v2: 'o' }],
+          [{ deg: 4, oct: 1, dur: 0.38, v1: 'o', v2: 'a' }, { deg: 3, oct: 1, dur: 0.32, v1: 'a', v2: 'o' }, { deg: 0, oct: 1, dur: 0.88, v1: 'o', v2: 'u' }]
+        ]
+      },
+      {
+        name: 'NEON MIRAGE',
+        visualMode: 'mirage',
+        grooveType: 'deepBalearic',
+        baseBpm: 116,
+        hueBase: 28,
+        hueAccent: 335,
+        burstColor: '#ff9900',
+        guitarRiff: [0, -1, 3, 2, 0, -1, 4, 3, -1, 2, 3, 5, -1, 4, 2, -1],
+        bassPattern: [0, -1, 0, -1, -1, 2, -1, 0, -1, 3, -1, 2, -1, 0, -1, 1],
+        progression: [
+          { name: 'Gm9', root: 98.00, chord: [146.83, 174.61, 196.00, 233.08, 293.66], scale: [233.08, 293.66, 349.23, 392.00, 440.00, 466.16] },
+          { name: 'Ebmaj9', root: 77.78, chord: [155.56, 196.00, 233.08, 293.66, 349.23], scale: [233.08, 293.66, 311.13, 349.23, 392.00, 466.16] },
+          { name: 'Cm9', root: 65.41, chord: [130.81, 155.56, 196.00, 233.08, 293.66], scale: [233.08, 261.63, 293.66, 311.13, 392.00, 466.16] },
+          { name: 'D7sus4', root: 73.42, chord: [146.83, 196.00, 220.00, 261.63, 293.66], scale: [220.00, 261.63, 293.66, 349.23, 392.00, 440.00] }
+        ],
+        adLibPhrases: [
+          [{ deg: 2, oct: 1, dur: 0.30, v1: 'a', v2: 'o' }, { deg: 4, oct: 1, dur: 0.42, v1: 'o', v2: 'a' }, { deg: 3, oct: 1, dur: 0.32, v1: 'a', v2: 'e' }, { deg: 1, oct: 1, dur: 0.88, v1: 'e', v2: 'o' }],
+          [{ deg: 5, oct: 1, dur: 0.34, v1: 'o', v2: 'a' }, { deg: 3, oct: 1, dur: 0.36, v1: 'a', v2: 'o' }, { deg: 2, oct: 1, dur: 0.90, v1: 'o', v2: 'u' }]
+        ]
+      },
+      {
+        name: 'COSMIC TIDE',
+        visualMode: 'cosmic',
+        grooveType: 'sunsetDrive',
+        baseBpm: 118,
+        hueBase: 205,
+        hueAccent: 290,
+        burstColor: '#3b82f6',
+        guitarRiff: [2, 3, -1, 5, 4, 2, -1, 0, 2, -1, 4, 3, 2, -1, 1, -1],
+        bassPattern: [0, -1, -1, 0, -1, 2, 0, -1, 0, -1, 3, -1, 2, -1, 1, 2],
+        progression: [
+          { name: 'Cm9', root: 65.41, chord: [130.81, 155.56, 196.00, 233.08, 293.66], scale: [233.08, 261.63, 293.66, 311.13, 392.00, 466.16] },
+          { name: 'Abmaj9', root: 51.91, chord: [103.83, 130.81, 155.56, 196.00, 233.08], scale: [207.65, 233.08, 261.63, 311.13, 392.00, 415.30] },
+          { name: 'Fm9', root: 87.31, chord: [174.61, 207.65, 261.63, 311.13, 392.00], scale: [261.63, 311.13, 349.23, 392.00, 415.30, 523.25] },
+          { name: 'G7sus4', root: 98.00, chord: [146.83, 196.00, 233.08, 261.63, 293.66], scale: [261.63, 293.66, 349.23, 392.00, 466.16, 523.25] }
+        ],
+        adLibPhrases: [
+          [{ deg: 4, oct: 1, dur: 0.34, v1: 'a', v2: 'e' }, { deg: 5, oct: 1, dur: 0.44, v1: 'e', v2: 'a' }, { deg: 3, oct: 1, dur: 0.34, v1: 'a', v2: 'o' }, { deg: 2, oct: 1, dur: 0.96, v1: 'o', v2: 'a' }],
+          [{ deg: 1, oct: 1, dur: 0.30, v1: 'u', v2: 'o' }, { deg: 2, oct: 1, dur: 0.32, v1: 'o', v2: 'a' }, { deg: 4, oct: 1, dur: 0.96, v1: 'a', v2: 'e' }]
+        ]
+      }
+    ];
+
+    // -------------------------------------------------------------------------
+    // 2. MOTOR MUSICAL "LUCES DE NEÓN" (BALEARIC ORGANIC CHILL-HOUSE + GUITARRA)
+    // -------------------------------------------------------------------------
+    class NeonAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.musicGain = null;
+        this.sidechainGain = null;
+        this.vocalGain = null;
+        this.sfxGain = null;
+        this.reverbSend = null;
+        this.delaySend = null;
+        this.delayNode = null;
+        this.analyser = null;
+        this.freqData = null;
+
+        this.isMuted = false;
+        this.isRunning = false;
+        this.bpm = 106;
+        this.targetBpm = 106;
+        this.level = 1;
+        this.intensity = 0.16;
+        this.barIntensity = 0.16;
+        this.barProgStage = 0;
+        this.piecesPlaced = 0;
+        this.linesCleared = 0;
+
+        // Energía para visuales reactivos
+        this.bassEnergy = 0;
+        this.midEnergy = 0;
+        this.highEnergy = 0;
+        this.beatPulse = 0;
+
+        // Secuenciador de 128 pasos (8 compases)
+        this.step = 0;
+        this.barCount = 0;
+        this.chordIndex = 0;
+        this.nextNoteTime = 0;
+        this.timerID = null;
+
+        // Control de apariciones puntuales de la vocalista
+        this.lastAdLibTime = 0;
+        this.adLibIndex = 0;
+
+        // Control anti-saturación y secuencia melódica para movimientos de piezas
+        this.lastMoveSoundTime = 0;
+        this.moveMelodyStep = 0;
+
+        // Caché ligera de cuerdas Karplus-Strong para guitarra española cristalina sin latencia
+        this.guitarCache = new Map();
+
+        // Voces recientes de piezas colocadas que se tejen en el fondo musical
+        this.wovenPieces = [];
+
+        // Formantes femeninos suaves e íntimos (F1, F2, F3 en Hz)
+        this.vowels = {
+          a: [720, 1220, 2550],
+          e: [480, 1880, 2580],
+          o: [460, 880, 2420],
+          u: [340, 760, 2350]
+        };
+      }
+
+      getTheme() {
+        return LEVEL_THEMES[(Math.max(1, this.level) - 1) % LEVEL_THEMES.length];
+      }
+
+      getCurrentChord() {
+        const theme = this.getTheme();
+        return theme.progression[this.chordIndex % theme.progression.length];
+      }
+
+      unlock() {
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            this.ctx = new AudioCtx();
+
+            // Compresor maestro estilo mastering Balearic Chill-House
+            const comp = this.ctx.createDynamicsCompressor();
+            comp.threshold.setValueAtTime(-16, this.ctx.currentTime);
+            comp.knee.setValueAtTime(22, this.ctx.currentTime);
+            comp.ratio.setValueAtTime(3.0, this.ctx.currentTime);
+            comp.attack.setValueAtTime(0.01, this.ctx.currentTime);
+            comp.release.setValueAtTime(0.16, this.ctx.currentTime);
+
+            // Limpieza de sub-graves innecesarios
+            const masterHP = this.ctx.createBiquadFilter();
+            masterHP.type = 'highpass';
+            masterHP.frequency.value = 34;
+
+            // Calidez analógica en graves medios
+            const warmth = this.ctx.createBiquadFilter();
+            warmth.type = 'lowshelf';
+            warmth.frequency.value = 140;
+            warmth.gain.value = 2.6;
+
+            // Filtro sedoso superior
+            const silkLP = this.ctx.createBiquadFilter();
+            silkLP.type = 'lowpass';
+            silkLP.frequency.value = 12000;
+
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = this.isMuted ? 0 : 0.9;
+
+            // Bus principal de batería/percusión (no se comprime con sidechain)
+            this.musicGain = this.ctx.createGain();
+            this.musicGain.gain.value = 0.68;
+
+            // Bus con sidechain suave para pads, bajo y plucks (respiran con el bombo 4/4)
+            this.sidechainGain = this.ctx.createGain();
+            this.sidechainGain.gain.value = 1.0;
+
+            this.vocalGain = this.ctx.createGain();
+            this.vocalGain.gain.value = 0.62;
+
+            this.sfxGain = this.ctx.createGain();
+            this.sfxGain.gain.value = 0.52;
+
+            // Bus de Reverb Estéreo amplia y limpia
+            const convolver = this.ctx.createConvolver();
+            convolver.buffer = this.createReverbImpulse(3.2, 2.4);
+            this.reverbSend = this.ctx.createGain();
+            this.reverbSend.gain.value = 0.44;
+            const reverbHP = this.ctx.createBiquadFilter();
+            reverbHP.type = 'highpass';
+            reverbHP.frequency.value = 260;
+            const reverbReturn = this.ctx.createGain();
+            reverbReturn.gain.value = 0.74;
+            this.reverbSend.connect(reverbHP);
+            reverbHP.connect(convolver);
+            convolver.connect(reverbReturn);
+            reverbReturn.connect(masterHP);
+
+            // Bus de Delay estéreo en corchea con puntillo (sello de "Luces de Neón")
+            this.delayNode = this.ctx.createDelay(1.5);
+            this.delayNode.delayTime.value = (60 / this.bpm) * 0.75;
+            const delayHP = this.ctx.createBiquadFilter();
+            delayHP.type = 'highpass';
+            delayHP.frequency.value = 300;
+            const delayFilter = this.ctx.createBiquadFilter();
+            delayFilter.type = 'lowpass';
+            delayFilter.frequency.value = 1850;
+            const delayFeedback = this.ctx.createGain();
+            delayFeedback.gain.value = 0.24;
+            const delayReturn = this.ctx.createGain();
+            delayReturn.gain.value = 0.30;
+
+            this.delaySend = this.ctx.createGain();
+            this.delaySend.gain.value = 0.46;
+            this.delaySend.connect(delayHP);
+            delayHP.connect(this.delayNode);
+            this.delayNode.connect(delayFilter);
+            delayFilter.connect(delayFeedback);
+            delayFeedback.connect(this.delayNode);
+            delayFilter.connect(delayReturn);
+            delayReturn.connect(masterHP);
+            delayReturn.connect(this.reverbSend);
+
+            // Analizador para luces psicodélicas
+            this.analyser = this.ctx.createAnalyser();
+            this.analyser.fftSize = 128;
+            this.analyser.smoothingTimeConstant = 0.82;
+            this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+
+            this.sidechainGain.connect(this.musicGain);
+            this.musicGain.connect(masterHP);
+            this.vocalGain.connect(masterHP);
+            this.sfxGain.connect(masterHP);
+            masterHP.connect(warmth);
+            warmth.connect(silkLP);
+            silkLP.connect(comp);
+            comp.connect(this.masterGain);
+            this.masterGain.connect(this.analyser);
+            this.analyser.connect(this.ctx.destination);
+          }
+
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        } catch (e) {}
+      }
+
+      createReverbImpulse(duration = 3.2, decay = 2.4) {
+        const rate = this.ctx.sampleRate;
+        const length = Math.floor(rate * duration);
+        const impulse = this.ctx.createBuffer(2, length, rate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = impulse.getChannelData(ch);
+          for (let i = 0; i < length; i++) {
+            const env = Math.pow(1 - i / length, decay);
+            data[i] = (Math.random() * 2 - 1) * env * 0.65;
+          }
+        }
+        return impulse;
+      }
+
+      // Respiración sidechain sincronizada al bombo 4/4 (da el pulso orgánico de las pistas)
+      triggerSidechain(time, depth = 0.34) {
+        if (!this.sidechainGain) return;
+        const g = this.sidechainGain.gain;
+        g.cancelScheduledValues(time);
+        g.setValueAtTime(1.0, time);
+        g.linearRampToValueAtTime(1.0 - depth, time + 0.018);
+        g.exponentialRampToValueAtTime(1.0, time + 0.21);
+      }
+
+      connectWithPan(node, dest, pan = 0) {
+        if (this.ctx.createStereoPanner) {
+          const panner = this.ctx.createStereoPanner();
+          panner.pan.value = Math.max(-1, Math.min(1, pan));
+          node.connect(panner);
+          panner.connect(dest);
+        } else {
+          node.connect(dest);
+        }
+      }
+
+      toggleMute() {
+        this.isMuted = !this.isMuted;
+        if (this.masterGain && this.ctx) {
+          this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : 0.9, this.ctx.currentTime, 0.04);
+        }
+        return this.isMuted;
+      }
+
+      updateDynamics(level, stackHeightRatio = 0, piecesPlaced = 0, linesCleared = 0) {
+        const prevLevel = this.level;
+        this.level = Math.max(1, level);
+        this.piecesPlaced = piecesPlaced;
+        this.linesCleared = linesCleared;
+
+        const theme = this.getTheme();
+        const extraCycle = Math.floor((this.level - 1) / LEVEL_THEMES.length) * 2;
+        // Mantiene el tempo en la zona dorada Balearic Organic House (106–124 BPM)
+        // Se guarda en targetBpm para aplicarlo SOLO al inicio de un compás (sin romper el ritmo)
+        this.targetBpm = Math.min(124, Math.round(theme.baseBpm + extraCycle + stackHeightRatio * 4));
+        if (!this.isRunning) {
+          this.bpm = this.targetBpm;
+          if (this.delayNode && this.ctx) {
+            this.delayNode.delayTime.setTargetAtTime((60 / this.bpm) * 0.75, this.ctx.currentTime, 0.05);
+          }
+        }
+        this.intensity = Math.min(1, 0.16 + Math.min(0.42, piecesPlaced * 0.025) + stackHeightRatio * 0.36 + (this.level - 1) * 0.05);
+
+        // Transición elegante al cambiar de nivel
+        if (this.level > prevLevel && this.ctx && this.isRunning && !this.isMuted) {
+          this.chordIndex = 0;
+          const now = this.ctx.currentTime;
+          this.playOceanWave(now, 0.075);
+          this.playBackingVocals(now + 0.14, this.getCurrentChord(), 2.4, 0.088);
+        }
+      }
+
+      // Devuelve el instante exacto de la siguiente subdivisión rítmica del compás
+      getNextGridTime(subdiv = 1) {
+        if (!this.ctx) return 0;
+        const now = this.ctx.currentTime;
+        if (!this.isRunning) return now + 0.01;
+        const stepDur = (60 / this.bpm / 4) * subdiv;
+        let t = this.nextNoteTime;
+        while (t > now + stepDur) t -= stepDur;
+        while (t < now + 0.012) t += stepDur;
+        return t;
+      }
+
+      weavePieceIntoSong(type) {
+        if (!TETROMINOES[type]) return;
+        this.wovenPieces.unshift({ type, ttl: 20 });
+        if (this.wovenPieces.length > 3) this.wovenPieces.pop();
+      }
+
+      startMusic() {
+        this.unlock();
+        if (!this.ctx || this.isRunning) return;
+        this.isRunning = true;
+        this.step = 0;
+        this.barCount = 0;
+        this.chordIndex = 0;
+        this.nextNoteTime = this.ctx.currentTime + 0.06;
+        if (this.timerID) clearInterval(this.timerID);
+        this.timerID = setInterval(() => this.scheduler(), 25);
+      }
+
+      stopMusic() {
+        this.isRunning = false;
+        if (this.timerID) {
+          clearInterval(this.timerID);
+          this.timerID = null;
+        }
+      }
+
+      scheduler() {
+        if (!this.ctx || !this.isRunning) return;
+        const now = this.ctx.currentTime;
+        // Protección anti-desfase si el navegador sufre un tirón de FPS
+        if (this.nextNoteTime < now - 0.08) {
+          this.nextNoteTime = now + 0.03;
+        }
+        while (this.nextNoteTime < now + 0.14) {
+          const stepDur = 60 / this.bpm / 4;
+          // Malla de semicorcheas 100% recta para que los arpegios y el eco en corchea con puntillo encajen al milisegundo
+          this.scheduleStep(this.step, this.nextNoteTime, stepDur);
+          this.nextNoteTime += stepDur;
+          this.step = (this.step + 1) % 128;
+        }
+      }
+
+      scheduleStep(step, time, stepDur) {
+        if (this.isMuted) return;
+        const barStep = step % 16;
+        const barInCycle = Math.floor(step / 16);
+        const theme = this.getTheme();
+
+        if (barStep === 0) {
+          this.barCount++;
+          this.chordIndex = barInCycle % theme.progression.length;
+
+          // Aplica cambios de BPM y densidad SOLO al inicio del compás para nunca desincronizar el arpegio
+          if (this.bpm !== this.targetBpm) {
+            const delta = Math.sign(this.targetBpm - this.bpm);
+            this.bpm += delta;
+            if (this.delayNode) {
+              this.delayNode.delayTime.setValueAtTime((60 / this.bpm) * 0.75, time);
+            }
+          }
+          this.barIntensity = this.intensity;
+          this.barProgStage = this.piecesPlaced + this.linesCleared * 2 + (this.level - 1) * 4;
+        }
+
+        const chordObj = this.getCurrentChord();
+        const progStage = this.barProgStage;
+
+        // Pulso visual en negras
+        if (barStep % 4 === 0) {
+          this.beatPulse = Math.max(this.beatPulse, barStep === 0 ? 1.0 : 0.68);
+        }
+
+        // 1. PAD ATMOSFÉRICO PROFUNDO (desde el compás 1, como la intro de "Luces de Neón")
+        if (barStep === 0) {
+          this.playWarmPad(time, chordObj.chord, stepDur * 16.4, 0.088);
+        }
+
+        // Brisa atmosférica sutil cada 4 compases
+        if (barStep === 0 && barInCycle % 4 === 0) {
+          this.playOceanWave(time, 0.042);
+        }
+
+        // 2. GUITARRA ESPAÑOLA DE NAILON (El alma melódica de ambas pistas)
+        const riffDeg = theme.guitarRiff[barStep];
+        if (riffDeg >= 0) {
+          // En la intro suena más espaciada; con el juego activo desarrolla el riff completo
+          const allowNote = (progStage >= 2) || (barStep % 4 === 0 || barStep === 6 || barStep === 14);
+          if (allowNote) {
+            const gFreq = chordObj.scale[riffDeg % chordObj.scale.length];
+            const pan = Math.sin(barStep * 0.65) * 0.28;
+            const gVol = (barStep === 0 || barStep === 8) ? 0.19 : 0.145;
+            this.playNylonGuitar(time, gFreq, stepDur * 5.2, gVol, pan);
+          }
+        }
+
+        // 3. GROOVE ORGANIC CHILL-HOUSE 4/4 (se activa suavemente tras las primeras piezas)
+        if (progStage >= 1) {
+          // Shaker / cabasa orgánica constante en semicorcheas
+          const shVel = (barStep % 4 === 2) ? 0.036 : (barStep % 2 === 0 ? 0.022 : 0.014);
+          this.playShaker(time, shVel);
+        }
+
+        if (progStage >= 3) {
+          // Bombo profundo y redondo 4/4 estilo Café del Mar / Organic House
+          if (barStep % 4 === 0) {
+            this.playDeepHouseKick(time, barStep === 0 ? 0.42 : 0.36);
+            this.triggerSidechain(time, 0.30 + this.intensity * 0.12);
+          }
+
+          // Bajo rodante analógico sincopado (bloqueado al bombo)
+          const bassDeg = theme.bassPattern[barStep];
+          if (bassDeg >= 0) {
+            const mults = [1.0, 1.122, 1.335, 1.5];
+            const bFreq = chordObj.root * mults[bassDeg % mults.length];
+            this.playRollingBass(time, bFreq, stepDur * 2.4, 0.27);
+          }
+        }
+
+        // 4. PERCUSIÓN ORGÁNICA COMPLETA + ACORDES RHODES
+        if (progStage >= 5) {
+          // Clap orgánico suave + rim en 2 y 4
+          if (barStep === 4 || barStep === 12) {
+            this.playOrganicClap(time, 0.072);
+          }
+          // Hi-hat sedoso a contratiempo
+          if (barStep % 4 === 2) {
+            this.playHiHat(time, 0.034);
+          }
+          // Congas / bongós cálidos afinados al acorde
+          if (barStep === 3 || barStep === 6 || barStep === 11 || barStep === 14) {
+            const bFreq = chordObj.scale[barStep % chordObj.scale.length] * 0.5;
+            this.playBongo(time, bFreq, 0.056, barStep % 2 === 0 ? -0.32 : 0.32);
+          }
+          // Acordes Rhodes etéreos
+          if (barStep === 0 || barStep === 10) {
+            this.playRhodesChord(time, chordObj.chord, stepDur * 4.5, 0.048);
+          }
+        }
+
+        // 5. VOCES DE PIEZAS COLOCADAS TEJIDAS COMO ECOS DE GUITARRA/ARPA
+        if (this.wovenPieces.length > 0 && (barStep === 7 || barStep === 15)) {
+          const item = this.wovenPieces[0];
+          const def = TETROMINOES[item.type];
+          if (def) {
+            const deg = def.degreePattern[(barInCycle + barStep) % def.degreePattern.length];
+            const freq = chordObj.scale[deg % chordObj.scale.length];
+            this.playInstrumentNote(def.instrument, freq, time, stepDur * 3.0, 0.046, 'reverb', this.sidechainGain);
+          }
+          item.ttl--;
+          if (item.ttl <= 0) this.wovenPieces.shift();
+        }
+
+        // 7. VOCALISTA ETÉREA ("Mmm..." y frases suaves estilo "Luces de Neón")
+        if (progStage >= 2) {
+          // Tarareo / coro estéreo envolvente
+          if (barStep === 0 && (barInCycle === 1 || barInCycle === 5)) {
+            this.playBackingVocals(time, chordObj, stepDur * 14, 0.082);
+          }
+          // Frase vocal susurrada en momentos clave
+          if (barStep === 8 && (barInCycle === 3 || barInCycle === 7)) {
+            if (time - this.lastAdLibTime > 7.5) {
+              this.lastAdLibTime = time;
+              this.playVocalAdLib(time, chordObj, 0.086);
+            }
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // GUITARRA ESPAÑOLA DE NAILON (MODELADO FÍSICO KARPLUS-STRONG)
+      // -----------------------------------------------------------------------
+      getGuitarBuffer(freq) {
+        const key = Math.round(freq * 10);
+        if (this.guitarCache.has(key)) return this.guitarCache.get(key);
+
+        const sr = this.ctx.sampleRate;
+        const dur = 1.65;
+        const len = Math.floor(sr * dur);
+        const buf = this.ctx.createBuffer(1, len, sr);
+        const out = buf.getChannelData(0);
+
+        const period = Math.max(2, Math.round(sr / freq));
+        const ring = new Float32Array(period);
+
+        // Excitación cálida de yema de dedo sobre cuerda de nailon (ruido suavizado)
+        let prev = 0;
+        for (let i = 0; i < period; i++) {
+          const raw = (Math.random() * 2 - 1);
+          prev = 0.62 * prev + 0.38 * raw;
+          ring[i] = prev;
+        }
+
+        // Bucle Karplus-Strong con amortiguación cálida de cuerda de nailon
+        let idx = 0;
+        const damp = 0.9945;
+        for (let i = 0; i < len; i++) {
+          const next = (idx + 1) % period;
+          const val = 0.5 * (ring[idx] + ring[next]) * damp;
+          ring[idx] = val;
+          // Envolvente natural suave de ataque y caída
+          const atk = i < 160 ? i / 160 : 1;
+          out[i] = val * atk;
+          idx = next;
+        }
+
+        if (this.guitarCache.size > 48) {
+          const firstKey = this.guitarCache.keys().next().value;
+          this.guitarCache.delete(firstKey);
+        }
+        this.guitarCache.set(key, buf);
+        return buf;
+      }
+
+      playNylonGuitar(time, freq, dur, vol, pan = 0) {
+        if (!this.ctx || !this.sidechainGain) return;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.getGuitarBuffer(freq);
+
+        // Resonancia de caja acústica de madera
+        const body = this.ctx.createBiquadFilter();
+        body.type = 'peaking';
+        body.frequency.value = 195;
+        body.Q.value = 1.6;
+        body.gain.value = 4.2;
+
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(2900, time);
+        lp.frequency.exponentialRampToValueAtTime(950, time + Math.min(1.4, dur));
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, time);
+        gain.gain.linearRampToValueAtTime(vol, time + 0.009);
+        gain.gain.exponentialRampToValueAtTime(0.0006, time + Math.min(1.55, dur));
+
+        src.connect(body);
+        body.connect(lp);
+        lp.connect(gain);
+        this.connectWithPan(gain, this.sidechainGain, pan);
+        gain.connect(this.reverbSend);
+        gain.connect(this.delaySend);
+
+        src.start(time);
+        src.stop(time + Math.min(1.6, dur + 0.05));
+      }
+
+      // -----------------------------------------------------------------------
+      // SÍNTESIS VOCAL ÍNTIMA Y ETÉREA (ESTILO "LUCES DE NEÓN")
+      // -----------------------------------------------------------------------
+      playVocalNote(freq, time, dur, vol, v1 = 'o', v2 = 'a', pan = 0, glideFrom = null) {
+        if (!this.ctx || !this.vocalGain) return;
+        const fStart = this.vowels[v1] || this.vowels.o;
+        const fEnd = this.vowels[v2] || this.vowels.a;
+
+        const sourceBus = this.ctx.createGain();
+        sourceBus.gain.value = 1.0;
+
+        // Timbre vocal suave: mezcla de triángulo cálido + diente de sierra contenido
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const g1 = this.ctx.createGain();
+        const g2 = this.ctx.createGain();
+        osc1.type = 'triangle';
+        osc2.type = 'sawtooth';
+        g1.gain.value = 0.72;
+        g2.gain.value = 0.28;
+
+        if (glideFrom) {
+          osc1.frequency.setValueAtTime(glideFrom, time);
+          osc1.frequency.exponentialRampToValueAtTime(freq, time + Math.min(0.14, dur * 0.3));
+          osc2.frequency.setValueAtTime(glideFrom, time);
+          osc2.frequency.exponentialRampToValueAtTime(freq, time + Math.min(0.14, dur * 0.3));
+        } else {
+          osc1.frequency.setValueAtTime(freq, time);
+          osc2.frequency.setValueAtTime(freq, time);
+        }
+
+        // Vibrato suave y expresivo
+        const lfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+        lfo.frequency.value = 4.8;
+        lfoGain.gain.setValueAtTime(0.01, time);
+        lfoGain.gain.linearRampToValueAtTime(freq * 0.011, time + Math.min(0.4, dur * 0.6));
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc1.frequency);
+        lfoGain.connect(osc2.frequency);
+
+        // Aire susurrado en la voz
+        const breathBuf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * Math.min(2.6, dur + 0.2)), this.ctx.sampleRate);
+        const bData = breathBuf.getChannelData(0);
+        for (let i = 0; i < bData.length; i++) bData[i] = (Math.random() * 2 - 1) * 0.16;
+        const breath = this.ctx.createBufferSource();
+        breath.buffer = breathBuf;
+        const breathFilter = this.ctx.createBiquadFilter();
+        breathFilter.type = 'bandpass';
+        breathFilter.frequency.value = 2300;
+        breathFilter.Q.value = 1.2;
+        breath.connect(breathFilter);
+        breathFilter.connect(sourceBus);
+
+        osc1.connect(g1); g1.connect(sourceBus);
+        osc2.connect(g2); g2.connect(sourceBus);
+
+        const env = this.ctx.createGain();
+        const atk = Math.min(0.22, dur * 0.35);
+        const rel = Math.min(0.36, dur * 0.42);
+        env.gain.setValueAtTime(0.0001, time);
+        env.gain.linearRampToValueAtTime(vol, time + atk);
+        env.gain.setValueAtTime(vol * 0.85, Math.max(time + atk, time + dur - rel));
+        env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.06);
+
+        const vocalSilk = this.ctx.createBiquadFilter();
+        vocalSilk.type = 'lowpass';
+        vocalSilk.frequency.value = 2650;
+
+        const formantQ = [4.2, 5.5, 6.8];
+        const formantWeights = [1.0, 0.58, 0.20];
+        for (let i = 0; i < 3; i++) {
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.Q.value = formantQ[i];
+          bp.frequency.setValueAtTime(fStart[i], time);
+          bp.frequency.exponentialRampToValueAtTime(fEnd[i], time + dur * 0.85);
+          const wg = this.ctx.createGain();
+          wg.gain.value = formantWeights[i];
+          sourceBus.connect(bp);
+          bp.connect(wg);
+          wg.connect(vocalSilk);
+        }
+
+        vocalSilk.connect(env);
+        this.connectWithPan(env, this.vocalGain, pan);
+        env.connect(this.reverbSend);
+        env.connect(this.delaySend);
+
+        osc1.start(time);
+        osc2.start(time);
+        lfo.start(time);
+        breath.start(time);
+        osc1.stop(time + dur + 0.08);
+        osc2.stop(time + dur + 0.08);
+        lfo.stop(time + dur + 0.08);
+        breath.stop(time + dur + 0.08);
+      }
+
+      playBackingVocals(time, chordObj, dur, vol) {
+        const f1 = chordObj.scale[2] || 261.63;
+        const f2 = chordObj.scale[4] || 392.00;
+        this.playVocalNote(f1, time, dur, vol * 0.85, 'u', 'o', -0.52);
+        this.playVocalNote(f2, time + 0.08, dur * 0.92, vol * 0.74, 'o', 'a', 0.52);
+      }
+
+      playVocalAdLib(time, chordObj, vol) {
+        const theme = this.getTheme();
+        const phrases = theme.adLibPhrases;
+        const phrase = phrases[this.adLibIndex % phrases.length];
+        this.adLibIndex++;
+
+        let cursor = time;
+        let prevFreq = null;
+        for (const note of phrase) {
+          const freq = chordObj.scale[note.deg % chordObj.scale.length] * (note.oct || 1);
+          this.playVocalNote(freq, cursor, note.dur, vol, note.v1, note.v2, 0.12, prevFreq);
+          prevFreq = freq;
+          cursor += note.dur * 0.86;
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // SECCIÓN RÍTMICA Y ARMÓNICA BALEARIC ORGANIC HOUSE
+      // -----------------------------------------------------------------------
+      playWarmPad(time, chord, dur, vol) {
+        chord.slice(0, 4).forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+          osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(freq, time);
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(620, time);
+          filter.frequency.linearRampToValueAtTime(1180, time + dur * 0.52);
+          filter.frequency.linearRampToValueAtTime(600, time + dur);
+          gain.gain.setValueAtTime(0.0001, time);
+          gain.gain.linearRampToValueAtTime(vol * 0.42, time + 0.5);
+          gain.gain.setValueAtTime(vol * 0.36, Math.max(time + 0.52, time + dur - 0.55));
+          gain.gain.exponentialRampToValueAtTime(0.0006, time + dur);
+          osc.connect(filter);
+          filter.connect(gain);
+          this.connectWithPan(gain, this.sidechainGain, (idx - 1.5) * 0.38);
+          gain.connect(this.reverbSend);
+          osc.start(time);
+          osc.stop(time + dur + 0.05);
+        });
+      }
+
+      playRollingBass(time, freq, dur, vol) {
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const g2 = this.ctx.createGain();
+        const lp = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(freq, time);
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(freq * 2, time);
+        g2.gain.value = 0.24;
+
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(380, time);
+        lp.frequency.exponentialRampToValueAtTime(160, time + dur);
+
+        gain.gain.setValueAtTime(0.0001, time);
+        gain.gain.linearRampToValueAtTime(vol, time + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0008, time + dur);
+
+        osc1.connect(lp);
+        osc2.connect(g2); g2.connect(lp);
+        lp.connect(gain);
+        gain.connect(this.sidechainGain);
+
+        osc1.start(time); osc2.start(time);
+        osc1.stop(time + dur + 0.04); osc2.stop(time + dur + 0.04);
+      }
+
+      playBalearicPluck(time, freq, dur, vol, cutoff = 1200, pan = 0) {
+        const osc = this.ctx.createOscillator();
+        const lp = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, time);
+
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(cutoff, time);
+        lp.frequency.exponentialRampToValueAtTime(320, time + dur);
+        lp.Q.value = 1.4;
+
+        gain.gain.setValueAtTime(0.0001, time);
+        gain.gain.linearRampToValueAtTime(vol, time + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0006, time + dur);
+
+        osc.connect(lp);
+        lp.connect(gain);
+        this.connectWithPan(gain, this.sidechainGain, pan);
+        gain.connect(this.delaySend);
+        gain.connect(this.reverbSend);
+
+        osc.start(time);
+        osc.stop(time + dur + 0.04);
+      }
+
+      playRhodesChord(time, chord, dur, vol) {
+        chord.slice(1, 5).forEach((freq, i) => {
+          this.playInstrumentNote('rhodes', freq, time + i * 0.016, dur, vol * 0.55, 'reverb', this.sidechainGain);
+        });
+      }
+
+      playOceanWave(time, vol) {
+        const dur = 3.2;
+        const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * dur), this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(320, time);
+        bp.frequency.exponentialRampToValueAtTime(760, time + dur * 0.45);
+        bp.frequency.exponentialRampToValueAtTime(260, time + dur);
+        bp.Q.value = 0.85;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, time);
+        gain.gain.linearRampToValueAtTime(vol, time + dur * 0.45);
+        gain.gain.exponentialRampToValueAtTime(0.0005, time + dur);
+        src.connect(bp);
+        bp.connect(gain);
+        gain.connect(this.sidechainGain);
+        gain.connect(this.reverbSend);
+        src.start(time);
+        src.stop(time + dur + 0.05);
+      }
+
+      playDeepHouseKick(time, vol) {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(118, time);
+        osc.frequency.exponentialRampToValueAtTime(44, time + 0.11);
+        gain.gain.setValueAtTime(0.0001, time);
+        gain.gain.linearRampToValueAtTime(vol, time + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.0008, time + 0.28);
+        osc.connect(gain);
+        gain.connect(this.musicGain);
+        osc.start(time);
+        osc.stop(time + 0.30);
+      }
+
+      playOrganicClap(time, vol) {
+        // Dos micro-golpes suaves para simular palma orgánica/rim con cuerpo
+        [0, 0.011].forEach((offset, idx) => {
+          const dur = 0.11;
+          const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * dur), this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = idx === 0 ? 1550 : 2100;
+          bp.Q.value = 1.4;
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.0001, time + offset);
+          gain.gain.linearRampToValueAtTime(vol * (idx === 0 ? 0.65 : 0.9), time + offset + 0.006);
+          gain.gain.exponentialRampToValueAtTime(0.0005, time + offset + dur);
+          src.connect(bp);
+          bp.connect(gain);
+          gain.connect(this.musicGain);
+          gain.connect(this.reverbSend);
+          src.start(time + offset);
+          src.stop(time + offset + dur + 0.02);
+        });
+      }
+
+      playShaker(time, vol) {
+        const dur = 0.045;
+        const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * dur), this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const hp = this.ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 5800;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, time);
+        gain.gain.linearRampToValueAtTime(vol, time + 0.005);
+        gain.gain.exponentialRampToValueAtTime(0.0006, time + dur);
+        src.connect(hp);
+        hp.connect(gain);
+        this.connectWithPan(gain, this.musicGain, -0.18);
+        src.start(time);
+        src.stop(time + dur + 0.02);
+      }
+
+      playHiHat(time, vol) {
+        const dur = 0.095;
+        const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * dur), this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 8200;
+        bp.Q.value = 1.5;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, time);
+        gain.gain.linearRampToValueAtTime(vol, time + 0.005);
+        gain.gain.exponentialRampToValueAtTime(0.0005, time + dur);
+        src.connect(bp);
+        bp.connect(gain);
+        this.connectWithPan(gain, this.musicGain, 0.28);
+        src.start(time);
+        src.stop(time + dur + 0.02);
+      }
+
+      playBongo(time, freq, vol, pan = -0.3) {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * 1.48, time);
+        osc.frequency.exponentialRampToValueAtTime(freq, time + 0.042);
+        gain.gain.setValueAtTime(0.0001, time);
+        gain.gain.linearRampToValueAtTime(vol, time + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.0008, time + 0.14);
+        osc.connect(gain);
+        this.connectWithPan(gain, this.musicGain, pan);
+        gain.connect(this.reverbSend);
+        osc.start(time);
+        osc.stop(time + 0.16);
+      }
+
+      // -----------------------------------------------------------------------
+      // 7 INSTRUMENTOS ARMONIZADOS PARA LAS PIEZAS DE TETRIS
+      // -----------------------------------------------------------------------
+      playInstrumentNote(instrument, freq, time, dur, vol, sendFx = true, dest = this.sfxGain) {
+        if (!this.ctx || !dest) return;
+        if (instrument === 'nylonPluck') {
+          this.playNylonGuitar(time, freq, dur * 1.6, vol * 1.15, 0);
+          return;
+        }
+        const gain = this.ctx.createGain();
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+
+        if (instrument === 'glassHarp') {
+          const o1 = this.ctx.createOscillator();
+          const o2 = this.ctx.createOscillator();
+          const g2 = this.ctx.createGain();
+          o1.type = 'sine'; o1.frequency.setValueAtTime(freq, time);
+          o2.type = 'sine'; o2.frequency.setValueAtTime(freq * 2, time);
+          g2.gain.setValueAtTime(0.16, time);
+          g2.gain.exponentialRampToValueAtTime(0.001, time + dur * 0.5);
+          filter.frequency.setValueAtTime(3200, time);
+          gain.gain.setValueAtTime(0.0001, time);
+          gain.gain.linearRampToValueAtTime(vol, time + 0.016);
+          gain.gain.exponentialRampToValueAtTime(0.0006, time + dur);
+          o1.connect(filter); o2.connect(g2); g2.connect(filter);
+          o1.start(time); o2.start(time);
+          o1.stop(time + dur + 0.03); o2.stop(time + dur + 0.03);
+        } else if (instrument === 'rhodes') {
+          const o1 = this.ctx.createOscillator();
+          const o2 = this.ctx.createOscillator();
+          const g2 = this.ctx.createGain();
+          o1.type = 'sine'; o1.frequency.setValueAtTime(freq, time);
+          o2.type = 'triangle'; o2.frequency.setValueAtTime(freq * 3, time);
+          g2.gain.setValueAtTime(0.12, time);
+          g2.gain.exponentialRampToValueAtTime(0.001, time + 0.07);
+          filter.frequency.setValueAtTime(1900, time);
+          filter.frequency.exponentialRampToValueAtTime(760, time + dur);
+          gain.gain.setValueAtTime(0.0001, time);
+          gain.gain.linearRampToValueAtTime(vol, time + 0.014);
+          gain.gain.exponentialRampToValueAtTime(0.0006, time + dur);
+          o1.connect(filter); o2.connect(g2); g2.connect(filter);
+          o1.start(time); o2.start(time);
+          o1.stop(time + dur + 0.03); o2.stop(time + dur + 0.03);
+        } else if (instrument === 'marimba') {
+          const o1 = this.ctx.createOscillator();
+          const o2 = this.ctx.createOscillator();
+          const g2 = this.ctx.createGain();
+          o1.type = 'sine'; o1.frequency.setValueAtTime(freq, time);
+          o2.type = 'sine'; o2.frequency.setValueAtTime(freq * 4, time);
+          g2.gain.setValueAtTime(0.16, time);
+          g2.gain.exponentialRampToValueAtTime(0.001, time + 0.032);
+          filter.frequency.setValueAtTime(2000, time);
+          gain.gain.setValueAtTime(0.0001, time);
+          gain.gain.linearRampToValueAtTime(vol, time + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0006, time + dur * 0.78);
+          o1.connect(filter); o2.connect(g2); g2.connect(filter);
+          o1.start(time); o2.start(time);
+          o1.stop(time + dur + 0.03); o2.stop(time + dur + 0.03);
+        } else if (instrument === 'silkFlute') {
+          const o1 = this.ctx.createOscillator();
+          o1.type = 'sine';
+          o1.frequency.setValueAtTime(freq, time);
+          filter.frequency.setValueAtTime(1400, time);
+          gain.gain.setValueAtTime(0.0001, time);
+          gain.gain.linearRampToValueAtTime(vol, time + dur * 0.28);
+          gain.gain.exponentialRampToValueAtTime(0.0006, time + dur);
+          o1.connect(filter);
+          o1.start(time); o1.stop(time + dur + 0.03);
+        } else if (instrument === 'warmCello') {
+          const o1 = this.ctx.createOscillator();
+          o1.type = 'sawtooth';
+          o1.frequency.setValueAtTime(freq, time);
+          filter.frequency.setValueAtTime(640, time);
+          filter.Q.value = 1.0;
+          gain.gain.setValueAtTime(0.0001, time);
+          gain.gain.linearRampToValueAtTime(vol * 0.78, time + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0006, time + dur);
+          o1.connect(filter);
+          o1.start(time); o1.stop(time + dur + 0.03);
+        } else {
+          const o1 = this.ctx.createOscillator();
+          const o2 = this.ctx.createOscillator();
+          const g2 = this.ctx.createGain();
+          o1.type = 'sine'; o1.frequency.setValueAtTime(freq, time);
+          o2.type = 'sine'; o2.frequency.setValueAtTime(freq * 2.756, time);
+          g2.gain.setValueAtTime(0.12, time);
+          g2.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+          filter.frequency.setValueAtTime(2600, time);
+          gain.gain.setValueAtTime(0.0001, time);
+          gain.gain.linearRampToValueAtTime(vol, time + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0006, time + dur);
+          o1.connect(filter); o2.connect(g2); g2.connect(filter);
+          o1.start(time); o2.start(time);
+          o1.stop(time + dur + 0.03); o2.stop(time + dur + 0.03);
+        }
+
+        filter.connect(gain);
+        gain.connect(dest);
+        if (sendFx === 'reverb') {
+          gain.connect(this.reverbSend);
+        } else if (sendFx) {
+          gain.connect(this.reverbSend);
+          gain.connect(this.delaySend);
+        }
+      }
+
+      playPieceMotif(type, idx = 0, dur = 0.24, vol = 0.11, sendFx = 'reverb') {
+        if (!this.ctx || this.isMuted) return;
+        try {
+          const def = TETROMINOES[type];
+          if (!def) return;
+          const chordObj = this.getCurrentChord();
+          const deg = def.degreePattern[idx % def.degreePattern.length];
+          const safeOct = def.octaveShift > 1 ? 1 : def.octaveShift;
+          const freq = chordObj.scale[deg % chordObj.scale.length] * safeOct;
+          this.playInstrumentNote(def.instrument, freq, this.ctx.currentTime, dur, vol, sendFx);
+        } catch (e) {}
+      }
+
+      // Movimiento lateral: susurro tonal muy limpio integrado a la escala actual
+      playMove(type) {
+        if (!this.ctx || this.isMuted) return;
+        try {
+          const now = this.ctx.currentTime;
+          if (now - this.lastMoveSoundTime < 0.115) return;
+          this.lastMoveSoundTime = now;
+
+          const chordObj = this.getCurrentChord();
+          const noteIdx = this.moveMelodyStep % chordObj.scale.length;
+          this.moveMelodyStep++;
+          const freq = chordObj.scale[noteIdx];
+
+          const osc = this.ctx.createOscillator();
+          const lp = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          lp.type = 'lowpass';
+          lp.frequency.value = 1300;
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.042, now + 0.018);
+          gain.gain.exponentialRampToValueAtTime(0.0006, now + 0.14);
+          osc.connect(lp);
+          lp.connect(gain);
+          gain.connect(this.sfxGain);
+          gain.connect(this.reverbSend);
+          osc.start(now);
+          osc.stop(now + 0.16);
+        } catch (e) {}
+      }
+
+      playRotate(type, rot) {
+        this.playPieceMotif(type, rot, 0.24, 0.10, 'reverb');
+      }
+
+      playLock(type) {
+        if (!this.ctx || this.isMuted) return;
+        try {
+          const def = TETROMINOES[type];
+          if (!def) return;
+          const chordObj = this.getCurrentChord();
+          const now = this.ctx.currentTime;
+          this.weavePieceIntoSong(type);
+          [0, 2].forEach((offset, i) => {
+            const deg = def.degreePattern[offset % def.degreePattern.length];
+            const freq = chordObj.scale[deg % chordObj.scale.length] * (def.octaveShift > 1 ? 1 : def.octaveShift);
+            this.playInstrumentNote(def.instrument, freq, now + i * 0.06, 0.34, 0.092, 'reverb');
+          });
+        } catch (e) {}
+      }
+
+      playHardDrop() {
+        if (!this.ctx || this.isMuted) return;
+        try {
+          const now = this.ctx.currentTime;
+          const chordObj = this.getCurrentChord();
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(chordObj.root * 2, now);
+          osc.frequency.exponentialRampToValueAtTime(chordObj.root, now + 0.15);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.24, now + 0.009);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.22);
+          osc.connect(gain);
+          gain.connect(this.sfxGain);
+          gain.connect(this.reverbSend);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        } catch (e) {}
+      }
+
+      // Al completar líneas: floreo de guitarra española + destello de arpa cuantizados al compás
+      playLineClear(count = 1) {
+        if (!this.ctx || this.isMuted) return;
+        try {
+          const start = this.getNextGridTime(0.5);
+          const subDur = (60 / this.bpm / 4) * 0.5; // Fusas exactas al BPM actual
+          const chordObj = this.getCurrentChord();
+          const notes = chordObj.scale;
+          const steps = Math.min(notes.length, 3 + count);
+          for (let i = 0; i < steps; i++) {
+            const freq = notes[i % notes.length];
+            const noteTime = start + i * subDur;
+            this.playNylonGuitar(noteTime, freq, 0.9, 0.15, (i % 2 === 0 ? -0.24 : 0.24));
+            this.playInstrumentNote('glassHarp', freq * 2, noteTime, 0.45, 0.072, 'reverb');
+          }
+          if (count >= 2) {
+            this.playVocalAdLib(start + subDur * 2, chordObj, 0.092);
+          }
+        } catch (e) {}
+      }
+
+      sample(dt) {
+        this.beatPulse = Math.max(0, this.beatPulse - dt * 2.4);
+        if (this.analyser && this.freqData && this.isRunning && !this.isMuted) {
+          this.analyser.getByteFrequencyData(this.freqData);
+          let b = 0, m = 0, h = 0;
+          const len = this.freqData.length;
+          for (let i = 0; i < len; i++) {
+            const v = this.freqData[i] / 255;
+            if (i < 6) b += v;
+            else if (i < 22) m += v;
+            else h += v;
+          }
+          this.bassEnergy = b / 6;
+          this.midEnergy = m / 16;
+          this.highEnergy = h / Math.max(1, len - 22);
+        } else {
+          const t = performance.now() * 0.001;
+          this.bassEnergy = 0.2 + 0.14 * Math.sin(t * 2.1);
+          this.midEnergy = 0.18 + 0.12 * Math.cos(t * 1.7);
+          this.highEnergy = 0.15 + 0.1 * Math.sin(t * 3.1);
+        }
+      }
+    }
+
+
+    // -------------------------------------------------------------------------
+    // 4. FONDO DE FRACTALES NEÓN EN GPU (WebGL) — 6 MUNDOS REACTIVOS A LA MÚSICA
+    // -------------------------------------------------------------------------
+    // Todo el fondo se calcula en un fragment shader: fractales (copo de Koch,
+    // Apolonio, KIFS, Julia), líneas neón por campos de distancia y luces que
+    // siguen bassEnergy / midEnergy / highEnergy / beatPulse del motor de audio.
+    // Se ve a pantalla completa y a través del tablero y de las piezas.
+    // La resolución interna se adapta sola para mantener la fluidez en móviles.
+    const FRACTAL_FRAGMENT_SHADER = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec2 uRes;
+uniform vec2 uCenter;
+uniform float uTime;
+uniform float uBass;
+uniform float uMid;
+uniform float uHigh;
+uniform float uBeat;
+uniform float uTension;
+uniform float uHueA;
+uniform float uHueB;
+uniform float uMode;
+uniform float uPrev;
+uniform float uMix;
+uniform float uGain;
+uniform vec4 uBurst;
+uniform float uFlash;
+uniform float uSpec[8];
+
+#define PI 3.14159265
+#define TAU 6.2831853
+
+mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+vec3 hue(float h){ return clamp(abs(fract(h + vec3(0.0, 0.6667, 0.3333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
+float hash(float n){ return fract(sin(n) * 43758.5453); }
+float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float glow(float d, float w){ return w / (abs(d) + w * 0.3); }
+float ngon(vec2 p, float n){
+  float a = atan(p.x, p.y);
+  float s = TAU / n;
+  a = mod(a + s * 0.5, s) - s * 0.5;
+  return length(p) * cos(a);
+}
+float noise(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x),
+             mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// Copo de nieve de Koch (fractal por plegado)
+float koch(vec2 uv){
+  uv.x = abs(uv.x);
+  uv.y += tan(5.0 / 6.0 * PI) * 0.5;
+  vec2 n = vec2(sin(5.0 / 6.0 * PI), cos(5.0 / 6.0 * PI));
+  float d = dot(uv - vec2(0.5, 0.0), n);
+  uv -= n * max(0.0, d) * 2.0;
+  n = vec2(sin(2.0 / 3.0 * PI), cos(2.0 / 3.0 * PI));
+  float sc = 1.0;
+  uv.x += 0.5;
+  for (int i = 0; i < 4; i++) {
+    uv *= 3.0; sc *= 3.0;
+    uv.x -= 1.5;
+    uv.x = abs(uv.x);
+    uv.x -= 0.5;
+    uv -= n * min(0.0, dot(uv, n)) * 2.0;
+  }
+  d = length(uv - vec2(clamp(uv.x, -1.0, 1.0), 0.0));
+  return d / sc;
+}
+
+// MUNDO 1 · LUCES DE NEÓN — suelo synthwave + sol fractal de copos de Koch
+vec3 sceneSunset(vec2 p, float t){
+  vec3 c = vec3(0.0);
+  vec3 A = hue(uHueA), B = hue(uHueB);
+  float hy = -0.16;
+  float dy = hy - p.y;
+  if (dy > 0.0) {
+    float z = 0.3 / dy;
+    float gx = p.x * z * 7.0;
+    float gz = z * 2.4 + t * (1.1 + uTension * 1.1);
+    float lx = (0.5 - abs(fract(gx) - 0.5)) / (z * 7.0);
+    float lz = (0.5 - abs(fract(gz) - 0.5)) * dy * dy / 0.72;
+    float fade = smoothstep(0.0, 0.14, dy);
+    c += B * (glow(lx, 0.0020) + glow(lz, 0.0020)) * fade * (0.30 + uBass * 0.9);
+    c += A * exp(-dy * 9.0) * (0.10 + uBeat * 0.22);
+  }
+  c += mix(A, B, 0.5) * glow(p.y - hy, 0.0030) * (0.5 + uBeat * 0.7);
+
+  vec2 q = p - vec2(0.0, hy + 0.50);
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float s = (0.30 + fi * 0.24) * (1.0 + uBass * 0.20 + uBeat * 0.07);
+    float dir = mod(fi, 2.0) < 0.5 ? 1.0 : -1.0;
+    vec2 r = rot(t * 0.16 * dir + fi * 0.5) * q / s;
+    float d = koch(r) * s;
+    c += hue(uHueA + fi * 0.10) * glow(d, 0.0022) * (0.62 - fi * 0.13 + uMid * 0.6);
+  }
+  float a = atan(q.x, q.y);
+  float rr = length(q);
+  float rays = pow(abs(sin(a * 9.0 + t * 0.35)), 30.0);
+  c += A * rays * smoothstep(0.30, 0.75, rr) * (0.12 + uBeat * 0.5) * step(hy, p.y);
+  return c;
+}
+
+// MUNDO 2 · DEEP LAGOON — burbujas de Apolonio + oleaje de neón + orbes ascendentes
+vec3 sceneLagoon(vec2 p, float t){
+  vec3 c = vec3(0.0);
+  vec3 A = hue(uHueA), B = hue(uHueB);
+  vec2 q = p * 1.25 + vec2(sin(t * 0.11) * 0.3, t * 0.06);
+  float sc = 1.0;
+  float s = 1.16 + 0.10 * sin(t * 0.23) + uBass * 0.14;
+  for (int i = 0; i < 5; i++) {
+    q = -1.0 + 2.0 * fract(0.5 * q + 0.5);
+    float k = s / dot(q, q);
+    q *= k; sc *= k;
+  }
+  float d = 0.25 * abs(q.y) / sc / 1.25;
+  c += mix(A, B, 0.5 + 0.5 * sin(length(p) * 4.0 - t)) * glow(d, 0.0013) * (0.17 + uMid * 0.55);
+
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i);
+    float y = -1.0 + fi * 0.4
+      + sin(p.x * (3.0 + fi) + t * (1.0 + fi * 0.2) + fi) * (0.05 + uBass * 0.09)
+      + cos(p.x * 1.7 - t * 0.6) * 0.03;
+    c += hue(uHueA + fi * 0.035) * glow(p.y - y, 0.0026) * (0.45 + uBeat * 0.6);
+  }
+
+  vec2 g = vec2(p.x * 7.0, p.y * 7.0 - t * 0.7);
+  vec2 id = floor(g);
+  vec2 f = fract(g) - 0.5;
+  float h = hash2(id);
+  vec2 o = (vec2(hash2(id + 7.0), hash2(id + 13.0)) - 0.5) * 0.6;
+  float od = length(f - o);
+  c += B * step(0.62, h) * 0.012 / (od * od + 0.012) * (0.25 + uHigh * 1.2 + uBeat * 0.3) * smoothstep(0.5, 0.2, od);
+  return c;
+}
+
+// MUNDO 3 · VELVET HORIZON — túnel de polígonos + retícula fractal KIFS
+vec3 sceneVelvet(vec2 p, float t){
+  vec3 c = vec3(0.0);
+  for (int i = 0; i < 8; i++) {
+    float fi = float(i);
+    float pr = fract(fi / 8.0 + t * 0.10);
+    float r = pow(pr, 1.6) * 1.5 + 0.02;
+    float n = mod(fi, 2.0) < 0.5 ? 4.0 : 3.0;
+    float dir = n > 3.5 ? 1.0 : -1.0;
+    vec2 q = rot(t * 0.28 * dir + fi * 0.4) * p;
+    float d = ngon(q, n) - r;
+    c += hue((n > 3.5 ? uHueA : uHueB) + fi * 0.025) * glow(d, 0.0024) * sin(pr * PI) * (0.6 + uMid * 0.7);
+  }
+  vec2 q = p * 1.15;
+  float sc = 1.0;
+  float ang = 0.785 + 0.28 * sin(t * 0.17) + uBass * 0.08;
+  for (int i = 0; i < 4; i++) {
+    q = abs(q) - 0.42;
+    q *= rot(ang);
+    q *= 1.45; sc *= 1.45;
+  }
+  float d = min(abs(q.x), abs(q.y)) / sc / 1.15;
+  c += hue(uHueB + 0.06) * glow(d, 0.0012) * (0.20 + uBass * 0.6);
+
+  float a = atan(p.y, p.x);
+  float r = length(p);
+  c += hue(uHueB) * pow(abs(cos(a * 4.0 + t * 0.3)), 70.0) * smoothstep(0.08, 0.5, r) * (0.10 + uBeat * 0.55);
+  return c;
+}
+
+// MUNDO 4 · AURORA DRIFT — cortinas de aurora + espiral logarítmica + estrellas
+vec3 sceneAurora(vec2 p, float t){
+  vec3 c = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i);
+    float y0 = 0.80 - fi * 0.52
+      + sin(p.x * 2.2 + t * (0.5 + fi * 0.12) + fi * 1.4) * (0.11 + uBass * 0.13)
+      + cos(p.x * 5.0 - t * 0.4) * 0.04;
+    float dd = y0 - p.y;
+    vec3 col = hue(uHueA + fi * 0.07);
+    c += col * glow(dd, 0.0028) * (0.5 + uMid * 0.7);
+    float rays = 0.5 + 0.5 * sin(p.x * 64.0 + noise(vec2(p.x * 7.0, t * 0.6 + fi * 3.0)) * 9.0);
+    float cur = step(0.0, dd) * exp(-dd * (7.5 - uBeat * 3.5)) * rays;
+    c += col * cur * (0.22 + uBeat * 0.40);
+  }
+  float r = length(p);
+  float a = atan(p.y, p.x);
+  float sp = abs(sin(1.5 * (a + log(r + 0.02) * 3.0 - t * 0.5)));
+  float d = sp * r / 4.74;
+  c += hue(uHueB) * glow(d, 0.0020) * smoothstep(1.3, 0.1, r) * (0.24 + uBeat * 0.45);
+
+  vec2 g = p * 15.0;
+  vec2 id = floor(g);
+  float h = hash2(id);
+  vec2 f = fract(g) - 0.5 - (vec2(hash2(id + 3.0), hash2(id + 5.0)) - 0.5) * 0.7;
+  float tw = 0.5 + 0.5 * sin(t * 3.0 + h * 40.0);
+  c += vec3(0.8, 0.95, 1.0) * step(0.80, h) * smoothstep(0.12, 0.0, length(f)) * tw * (0.35 + uHigh * 2.2);
+  return c;
+}
+
+// MUNDO 5 · NEON MIRAGE — mandala caleidoscópico de 12 sectores con plegado fractal
+vec3 sceneMirage(vec2 p, float t){
+  vec3 c = vec3(0.0);
+  float r = length(p);
+  float a = atan(p.y, p.x) + t * 0.07;
+  float seg = TAU / 12.0;
+  a = abs(mod(a, seg) - seg * 0.5);
+  vec2 z = vec2(cos(a), sin(a)) * r * (1.55 - uBass * 0.25);
+  float sc = 1.0;
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i);
+    z = abs(z) - vec2(0.50, 0.17) * (1.0 + 0.22 * sin(t * 0.3));
+    z *= rot(0.6 + 0.22 * sin(t * 0.21 + fi));
+    z *= 1.35; sc *= 1.35;
+    float d = abs(length(z) - 0.36) / sc / 1.55;
+    c += hue(uHueA + fi * 0.06 + r * 0.16) * glow(d, 0.0016) * (0.30 + uMid * 0.6);
+  }
+  float ring = abs(fract(r * 3.0 - t * 0.25) - 0.5) / 3.0;
+  c += hue(uHueB) * glow(0.1667 - ring, 0.0018) * (0.18 + uBeat * 0.35) * smoothstep(0.0, 0.3, r);
+  c += hue(uHueB + 0.08) * pow(abs(cos(a * 6.0)), 40.0) * smoothstep(0.15, 0.9, r) * (0.06 + uBeat * 0.3);
+  return c;
+}
+
+// MUNDO 6 · COSMIC TIDE — hiperespacio + filamentos de Julia + doble hélice
+vec3 sceneCosmic(vec2 p, float t){
+  vec3 c = vec3(0.0);
+  float r = length(p);
+  float a = atan(p.y, p.x);
+  float n = 56.0;
+  float av = (a / TAU + 0.5) * n;
+  float ai = floor(av);
+  float h = hash(ai + 1.0);
+  float fa = abs(fract(av) - 0.5);
+  float zz = fract(h * 7.0 + t * (0.22 + h * 0.35) * (1.0 + uBass * 1.4));
+  float rr = zz * zz * 1.7;
+  float streak = smoothstep(0.10 * (0.25 + zz), 0.0, abs(r - rr)) * smoothstep(0.45, 0.05, fa);
+  c += hue(uHueA + h * 0.25) * streak * zz * (0.6 + uHigh * 1.8);
+
+  vec2 z = rot(t * 0.05) * p * 1.3;
+  float ja = t * 0.13 + uBass * 0.35;
+  vec2 jc = 0.7885 * vec2(cos(ja), sin(ja));
+  float trap = 10.0;
+  for (int i = 0; i < 16; i++) {
+    z = vec2(z.x * z.x - z.y * z.y, 2.0 * z.x * z.y) + jc;
+    trap = min(trap, min(abs(z.x), abs(z.y)));
+    if (dot(z, z) > 16.0) break;
+  }
+  c += hue(uHueB + trap * 0.8) * glow(trap, 0.006) * (0.22 + uMid * 0.6);
+
+  for (int i = 0; i < 2; i++) {
+    float fi = float(i);
+    float x = sin(p.y * 5.0 + t * 2.0 + fi * PI) * 0.24 * (1.0 + uBass * 0.3);
+    c += hue(fi < 0.5 ? uHueA : uHueB) * glow((p.x - x) * 0.7, 0.0024) * (0.40 + uMid * 0.5);
+  }
+  c += hue(uHueB) * glow(r - (0.66 + uBeat * 0.04), 0.0030) * (0.45 + uBeat * 0.5);
+  return c;
+}
+
+vec3 scene(float m, vec2 p, float t){
+  if (m < 0.5) return sceneSunset(p, t);
+  if (m < 1.5) return sceneLagoon(p, t);
+  if (m < 2.5) return sceneVelvet(p, t);
+  if (m < 3.5) return sceneAurora(p, t);
+  if (m < 4.5) return sceneMirage(p, t);
+  return sceneCosmic(p, t);
+}
+
+// Capas comunes: luces viajeras, anillo de pulso, espectro en los bordes, onda de explosión
+vec3 overlays(vec2 p, vec2 uv, float t){
+  vec3 c = vec3(0.0);
+  vec3 A = hue(uHueA), B = hue(uHueB);
+  vec2 ext = 0.5 * uRes / min(uRes.x, uRes.y);
+
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i);
+    vec2 o = vec2(sin(t * (0.21 + fi * 0.07) + fi * 2.0) * ext.x * 0.95,
+                  cos(t * (0.17 + fi * 0.05) + fi * 1.3) * ext.y * 0.95);
+    float d = length(p - o);
+    c += (mod(fi, 2.0) < 0.5 ? A : B) * exp(-d * d * (7.0 - uBass * 3.0)) * (0.09 + uBeat * 0.09 + uBass * 0.12);
+  }
+
+  float br = (1.0 - uBeat) * 1.35;
+  c += A * glow(length(p) - br, 0.0040) * uBeat * uBeat * 0.55;
+
+  float band = floor(uv.y * 24.0);
+  float fy = abs(fract(uv.y * 24.0) - 0.5);
+  float idx = mod(band, 8.0);
+  float v = 0.0;
+  for (int i = 0; i < 8; i++) { if (abs(float(i) - idx) < 0.5) v = uSpec[i]; }
+  float edge = min(uv.x, 1.0 - uv.x) * uRes.x / min(uRes.x, uRes.y);
+  float len = 0.012 + v * 0.11;
+  c += hue(uHueA + band * 0.012) * step(edge, len) * smoothstep(0.22, 0.10, fy) * (0.40 + v * 0.7);
+
+  if (uBurst.a >= 0.0 && uBurst.a < 1.4) {
+    float k = uBurst.a / 1.4;
+    float rad = 0.08 + uBurst.a * 1.9;
+    c += uBurst.rgb * glow(length(p) - rad, 0.0070) * (1.0 - k) * 1.3;
+    c += uBurst.rgb * glow(length(p) - rad * 0.72, 0.0030) * (1.0 - k) * 0.6;
+  }
+  c += uBurst.rgb * uFlash * (0.25 + 0.75 * smoothstep(0.1, 1.0, length(p)));
+
+  float tn = uTension * uTension;
+  c += vec3(1.0, 0.08, 0.35) * tn * smoothstep(0.35, 1.0, length(p / ext)) * (0.22 + 0.30 * uBeat);
+  return c;
+}
+
+void main(){
+  vec2 fc = gl_FragCoord.xy;
+  float m = min(uRes.x, uRes.y);
+  vec2 p = (fc - uCenter) / m;
+  vec2 uv = fc / uRes;
+  float t = uTime;
+
+  vec3 col = scene(uMode, p, t);
+  if (uMix < 1.0) {
+    vec3 prev = scene(uPrev, p, t);
+    float front = uMix * uMix * (3.0 - 2.0 * uMix) * 2.4;
+    float w = smoothstep(front - 0.22, front, length(p));
+    col = mix(col, prev, w);
+    col += hue(uHueA) * glow(length(p) - front, 0.0080) * (1.0 - uMix) * 1.2;
+  }
+  col += overlays(p, uv, t);
+  col *= uGain;
+  col = 1.0 - exp(-col * 1.25);
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+    const FRACTAL_MODE_INDEX = { sunset: 0, lagoon: 1, velvet: 2, aurora: 3, mirage: 4, cosmic: 5 };
+
+    class FractalBackground {
+      constructor(canvas, audio) {
+        this.canvas = canvas;
+        this.audio = audio;
+        this.gl = null;
+        this.program = null;
+        this.uniforms = {};
+        this.width = 0;
+        this.height = 0;
+        this.pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+        this.maxPixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+        this.minPixelRatio = 0.5;
+        this.adaptive = true;
+        this.frameAcc = 0;
+        this.frameCount = 0;
+
+        this.time = Math.random() * 40;
+        this.themeIndex = 0;
+        this.mode = 0;
+        this.prevMode = 0;
+        this.mix = 1;
+        this.hue = LEVEL_THEMES[0].hueBase;
+        this.tension = 0;
+        this.gain = 1;
+        this.flash = 0;
+        this.burstColor = [0, 0.95, 1];
+        this.burstAge = -1;
+        this.demoBeat = 0;
+        this.demoBeatClock = 0;
+        this.spec = new Float32Array(8);
+        this.centerEl = null;
+
+        const opts = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' };
+        this.gl = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts);
+        if (!this.gl) throw new Error('WebGL no disponible');
+        this.initProgram();
+
+        canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.program = null; });
+        canvas.addEventListener('webglcontextrestored', () => { try { this.initProgram(); this.width = 0; } catch (err) {} });
+      }
+
+      initProgram() {
+        const gl = this.gl;
+        const compile = (type, src) => {
+          const sh = gl.createShader(type);
+          gl.shaderSource(sh, src);
+          gl.compileShader(sh);
+          if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+            throw new Error('Shader: ' + gl.getShaderInfoLog(sh));
+          }
+          return sh;
+        };
+        const vs = compile(gl.VERTEX_SHADER, 'attribute vec2 aPos; void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }');
+        const fs = compile(gl.FRAGMENT_SHADER, FRACTAL_FRAGMENT_SHADER);
+        const prog = gl.createProgram();
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          throw new Error('Program: ' + gl.getProgramInfoLog(prog));
+        }
+        gl.useProgram(prog);
+
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(prog, 'aPos');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+        const names = ['uRes', 'uCenter', 'uTime', 'uBass', 'uMid', 'uHigh', 'uBeat', 'uTension', 'uHueA', 'uHueB',
+          'uMode', 'uPrev', 'uMix', 'uGain', 'uBurst', 'uFlash', 'uSpec'];
+        this.uniforms = {};
+        for (const n of names) this.uniforms[n] = gl.getUniformLocation(prog, n === 'uSpec' ? 'uSpec[0]' : n);
+        this.program = prog;
+      }
+
+      setLevel(level) {
+        const idx = (Math.max(1, level) - 1) % LEVEL_THEMES.length;
+        if (idx === this.themeIndex) return;
+        const theme = LEVEL_THEMES[idx];
+        this.themeIndex = idx;
+        this.prevMode = this.mode;
+        this.mode = FRACTAL_MODE_INDEX[theme.visualMode] !== undefined ? FRACTAL_MODE_INDEX[theme.visualMode] : idx % 6;
+        this.mix = 0;
+      }
+
+      triggerBurst(color, power = 1) {
+        if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) {
+          const n = parseInt(color.slice(1), 16);
+          this.burstColor = [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+        }
+        this.burstAge = 0;
+        this.flash = Math.min(0.55, 0.16 * power);
+      }
+
+      ensureSize() {
+        const w = Math.max(window.innerWidth || 0, document.documentElement.clientWidth || 320);
+        const h = Math.max(window.innerHeight || 0, document.documentElement.clientHeight || 480);
+        const pr = this.pixelRatio;
+        const cw = Math.max(2, Math.floor(w * pr));
+        const ch = Math.max(2, Math.floor(h * pr));
+        if (this.width !== w || this.height !== h || this.canvas.width !== cw || this.canvas.height !== ch) {
+          this.width = w;
+          this.height = h;
+          this.canvas.width = cw;
+          this.canvas.height = ch;
+          if (this.gl) this.gl.viewport(0, 0, cw, ch);
+        }
+      }
+
+      // Si el dispositivo no llega a ~45 fps, baja la resolución interna del fondo (las piezas siguen nítidas)
+      adaptQuality(dt) {
+        if (!this.adaptive) return;
+        this.frameAcc += dt;
+        this.frameCount++;
+        if (this.frameCount >= 50) {
+          const avg = this.frameAcc / this.frameCount;
+          this.frameAcc = 0;
+          this.frameCount = 0;
+          if (avg > 1 / 44 && this.pixelRatio > this.minPixelRatio) {
+            this.pixelRatio = Math.max(this.minPixelRatio, this.pixelRatio * 0.82);
+          }
+        }
+      }
+
+      draw(dt) {
+        this.ensureSize();
+        const audio = this.audio;
+        audio.sample(dt);
+
+        const running = audio.isRunning && !audio.isMuted;
+        if (!running) {
+          // Sin música (presentación, pausa o silencio): pulso propio para que el fondo siga latiendo
+          this.demoBeatClock += dt;
+          const beatLen = 60 / Math.max(60, audio.bpm || 106);
+          if (this.demoBeatClock >= beatLen) { this.demoBeatClock -= beatLen; this.demoBeat = 1; }
+          this.demoBeat = Math.max(0, this.demoBeat - dt * 2.4);
+        } else {
+          this.demoBeat = 0;
+        }
+        const bass = Math.min(1, audio.bassEnergy);
+        const mid = Math.min(1, audio.midEnergy);
+        const high = Math.min(1, audio.highEnergy);
+        const beat = Math.min(1, Math.max(audio.beatPulse, this.demoBeat));
+
+        for (let i = 0; i < 8; i++) {
+          let v;
+          if (running && audio.freqData) {
+            v = ((audio.freqData[i * 3] || 0) + (audio.freqData[i * 3 + 1] || 0) + (audio.freqData[i * 3 + 2] || 0)) / 765;
+          } else {
+            v = 0.22 + 0.2 * Math.sin(this.time * 3.1 + i * 0.9) + beat * 0.2;
+          }
+          this.spec[i] += (Math.max(0, v) - this.spec[i]) * Math.min(1, dt * 14);
+        }
+
+        this.time += dt * (0.7 + audio.intensity * 0.6 + this.tension * 0.5);
+        if (this.mix < 1) this.mix = Math.min(1, this.mix + dt / 1.7);
+        if (this.burstAge >= 0) { this.burstAge += dt; if (this.burstAge > 1.4) this.burstAge = -1; }
+        this.flash *= Math.pow(0.03, dt);
+
+        const theme = LEVEL_THEMES[this.themeIndex];
+        const desiredHue = (theme.hueBase + Math.sin(this.time * 0.35) * 26 + 360) % 360;
+        const diff = ((desiredHue - this.hue + 540) % 360) - 180;
+        this.hue = (this.hue + diff * Math.min(1, dt * 2.2) + 360) % 360;
+        const accentHue = (theme.hueAccent + Math.cos(this.time * 0.3) * 22 + 360) % 360;
+
+        const gl = this.gl;
+        if (!gl || !this.program || gl.isContextLost()) return;
+        const u = this.uniforms;
+        const cw = this.canvas.width;
+        const ch = this.canvas.height;
+
+        // Centro de la escena = centro del tablero
+        let cx = cw / 2;
+        let cy = ch / 2;
+        if (!this.centerEl) this.centerEl = document.getElementById('boardCanvas');
+        const rect = this.centerEl ? this.centerEl.getBoundingClientRect() : null;
+        if (rect && rect.width > 40 && this.width > 0) {
+          cx = (rect.left + rect.width / 2) / this.width * cw;
+          cy = ch - (rect.top + rect.height / 2) / this.height * ch;
+        }
+
+        gl.uniform2f(u.uRes, cw, ch);
+        gl.uniform2f(u.uCenter, cx, cy);
+        gl.uniform1f(u.uTime, this.time % 3600);
+        gl.uniform1f(u.uBass, bass);
+        gl.uniform1f(u.uMid, mid);
+        gl.uniform1f(u.uHigh, high);
+        gl.uniform1f(u.uBeat, beat);
+        gl.uniform1f(u.uTension, this.tension);
+        gl.uniform1f(u.uHueA, this.hue / 360);
+        gl.uniform1f(u.uHueB, accentHue / 360);
+        gl.uniform1f(u.uMode, this.mode);
+        gl.uniform1f(u.uPrev, this.prevMode);
+        gl.uniform1f(u.uMix, this.mix);
+        gl.uniform1f(u.uGain, this.gain);
+        gl.uniform4f(u.uBurst, this.burstColor[0], this.burstColor[1], this.burstColor[2], this.burstAge);
+        gl.uniform1f(u.uFlash, this.flash);
+        gl.uniform1fv(u.uSpec, this.spec);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        this.adaptQuality(dt);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 4B. RESPALDO CANVAS 2D (solo si el dispositivo no tiene WebGL)
+    // -------------------------------------------------------------------------
+    class PsychedelicBackground {
+      constructor(canvas, audio) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.audio = audio;
+        this.width = 0;
+        this.height = 0;
+        this.dpr = 1;
+        this.time = 0;
+        this.themeIndex = 0;
+        this.hue = LEVEL_THEMES[0].hueBase;
+        this.targetHue = LEVEL_THEMES[0].hueBase;
+        this.flashAlpha = 0;
+        this.flashColor = '#00f3ff';
+        this.shockwaves = [];
+
+        // Zona segura: rectángulo real del tablero en coordenadas de pantalla
+        this.safeEl = null;
+        this.safe = { x: 0, y: 0, w: 0, h: 0, cx: 0, cy: 0, r: 0, reach: 0, margin: 0, dim: 0.8 };
+        this.maskSprite = null;
+        this.maskKey = '';
+        this.maskPad = 0;
+
+        // Campo de estrellas / partículas neón flotantes
+        this.stars = Array.from({ length: 56 }, () => ({
+          x: Math.random(),
+          y: Math.random(),
+          z: 0.2 + Math.random() * 0.8,
+          angle: Math.random() * Math.PI * 2,
+          speed: 0.06 + Math.random() * 0.18,
+          size: 1.2 + Math.random() * 2.4,
+          hueOffset: Math.random() * 140
+        }));
+
+        // Resplandores luminosos que van y vienen suavemente por el fondo
+        this.lightSweeps = Array.from({ length: 6 }, (_, i) => ({
+          phase: i * 1.15,
+          speedX: 0.22 + (i % 3) * 0.11,
+          speedY: 0.18 + ((i + 1) % 3) * 0.09,
+          radiusScale: 0.22 + (i % 3) * 0.1,
+          hueShift: i * 32
+        }));
+      }
+
+      setLevel(level) {
+        const idx = (Math.max(1, level) - 1) % LEVEL_THEMES.length;
+        const theme = LEVEL_THEMES[idx];
+        const changed = idx !== this.themeIndex;
+        this.themeIndex = idx;
+        this.targetHue = theme.hueBase;
+        if (changed) {
+          this.triggerBurst(theme.burstColor, 2.2);
+        }
+      }
+
+      ensureSize() {
+        const w = Math.max(window.innerWidth || 0, document.documentElement.clientWidth || 320);
+        const h = Math.max(window.innerHeight || 0, document.documentElement.clientHeight || 480);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        if (this.width !== w || this.height !== h || this.dpr !== dpr || this.canvas.width === 0) {
+          this.width = w;
+          this.height = h;
+          this.dpr = dpr;
+          this.canvas.width = Math.floor(w * dpr);
+          this.canvas.height = Math.floor(h * dpr);
+          this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+      }
+
+      // Lee la posición real del tablero y calcula cuánto hay que oscurecer detrás
+      updateSafeZone() {
+        const w = this.width;
+        const h = this.height;
+        const s = this.safe;
+        if (!this.safeEl) this.safeEl = document.getElementById('boardCanvas');
+        const rect = this.safeEl ? this.safeEl.getBoundingClientRect() : null;
+
+        if (rect && rect.width > 40 && rect.height > 40) {
+          s.x = rect.left;
+          s.y = rect.top;
+          s.w = rect.width;
+          s.h = rect.height;
+        } else {
+          s.h = h * 0.7;
+          s.w = s.h * 0.5;
+          s.x = (w - s.w) / 2;
+          s.y = (h - s.h) / 2;
+        }
+
+        s.cx = s.x + s.w / 2;
+        s.cy = s.y + s.h / 2;
+        s.r = Math.hypot(s.w, s.h) / 2;
+        s.reach = Math.hypot(Math.max(s.cx, w - s.cx), Math.max(s.cy, h - s.cy));
+        s.margin = Math.max(0, Math.min(s.x, w - (s.x + s.w)));
+
+        // Escritorio (tablero estrecho respecto a la pantalla) → máscara fuerte.
+        // Móvil vertical (tablero casi a todo el ancho) → máscara más ligera.
+        const cover = Math.min(1, s.w / Math.max(1, w));
+        const t = Math.min(1, Math.max(0, (cover - 0.4) / 0.45));
+        const ease = t * t * (3 - 2 * t);
+        s.dim = 0.86 - 0.34 * ease;
+      }
+
+      // Máscara negra con bordes difuminados, pre-renderizada (solo se recalcula al cambiar el tamaño del tablero)
+      getSafeMask() {
+        const s = this.safe;
+        const feather = Math.round(Math.max(22, Math.min(64, Math.min(s.w, s.h) * 0.14)));
+        const key = Math.round(s.w) + 'x' + Math.round(s.h) + ':' + feather;
+        if (this.maskSprite && this.maskKey === key) return this.maskSprite;
+
+        const scale = 0.5;
+        const pad = feather + 4;
+        const sprite = this.maskSprite || document.createElement('canvas');
+        sprite.width = Math.max(2, Math.ceil((s.w + pad * 2) * scale));
+        sprite.height = Math.max(2, Math.ceil((s.h + pad * 2) * scale));
+        const m = sprite.getContext('2d');
+        m.setTransform(scale, 0, 0, scale, 0, 0);
+        m.clearRect(0, 0, s.w + pad * 2, s.h + pad * 2);
+        m.fillStyle = '#000000';
+
+        // Capas concéntricas: la opacidad acumulada sigue una curva suave (smoothstep)
+        const steps = 22;
+        let prev = 0;
+        for (let i = 1; i <= steps; i++) {
+          const t = i / steps;
+          const target = t * t * (3 - 2 * t);
+          const a = prev >= 1 ? 1 : 1 - (1 - target) / (1 - prev);
+          prev = target;
+          const grow = feather * (1 - 0.88 * t);
+          m.globalAlpha = Math.min(1, Math.max(0, a));
+          drawRoundedRectPath(m, pad - grow, pad - grow, s.w + grow * 2, s.h + grow * 2, 12 + grow);
+          m.fill();
+        }
+        m.globalAlpha = 1;
+
+        this.maskSprite = sprite;
+        this.maskKey = key;
+        this.maskPad = pad;
+        return sprite;
+      }
+
+      drawSafeZone(ctx) {
+        const s = this.safe;
+        if (s.w < 40 || s.h < 40) return;
+        const mask = this.getSafeMask();
+        const pad = this.maskPad;
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = s.dim;
+        ctx.drawImage(mask, s.x - pad, s.y - pad, s.w + pad * 2, s.h + pad * 2);
+        ctx.restore();
+      }
+
+      // Aura reactiva: el tablero "emite" luz hacia fuera al ritmo del bombo, sin invadir su interior
+      drawBoardAura(ctx, w, h, bass, beat, accentHue) {
+        const s = this.safe;
+        if (s.w < 40 || s.h < 40) return;
+        const energy = 0.4 + beat * 0.6 + bass * 0.5;
+        const rings = [
+          [22, 0.035, accentHue],
+          [12, 0.06, this.hue],
+          [5, 0.11, this.hue]
+        ];
+        ctx.save();
+        // Recorte: solo se pinta FUERA del tablero
+        ctx.beginPath();
+        ctx.rect(0, 0, w, h);
+        ctx.rect(s.x, s.y, s.w, s.h);
+        ctx.clip('evenodd');
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineJoin = 'round';
+        for (const [lw, a, hue] of rings) {
+          ctx.strokeStyle = `hsla(${hue}, 100%, 62%, ${a * energy})`;
+          ctx.lineWidth = lw + beat * 5;
+          drawRoundedRectPath(ctx, s.x - 2, s.y - 2, s.w + 4, s.h + 4, 12);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      colorWithAlpha(color, alpha) {
+        if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) {
+          const n = parseInt(color.slice(1), 16);
+          return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+        }
+        return alpha <= 0 ? 'rgba(0, 0, 0, 0)' : color;
+      }
+
+      triggerBurst(color, power = 1) {
+        const s = this.safe;
+        const hasSafe = s.w > 40;
+        this.flashColor = color;
+        this.flashAlpha = Math.min(0.5, 0.22 * power);
+        this.shockwaves.push({
+          x: hasSafe ? s.cx : this.width / 2,
+          y: hasSafe ? s.cy : this.height / 2,
+          radius: hasSafe ? s.r * 0.45 : 30,
+          maxRadius: (hasSafe ? s.reach : Math.max(this.width, this.height) * 0.9) * 1.08,
+          color: color,
+          alpha: 1,
+          width: 2.5 + power * 2.2
+        });
+      }
+
+      // Dibuja un destello de luz viajero sobre cualquier coordenada de una línea neón
+      drawLightBead(ctx, x, y, hue, radius, alpha) {
+        const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+        g.addColorStop(0, `hsla(${hue}, 100%, 96%, ${Math.min(1, alpha)})`);
+        g.addColorStop(0.32, `hsla(${hue}, 100%, 66%, ${alpha * 0.65})`);
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Dibuja una línea neón con halo resplandeciente + núcleo brillante
+      strokeNeonLine(ctx, drawPathFn, hue, width, alpha, glowMultiplier = 2.8) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        // Halo externo difuso
+        ctx.strokeStyle = `hsla(${hue}, 100%, 56%, ${alpha * 0.3})`;
+        ctx.lineWidth = width * glowMultiplier;
+        drawPathFn();
+        ctx.stroke();
+        // Núcleo brillante
+        ctx.strokeStyle = `hsla(${hue}, 100%, 74%, ${Math.min(1, alpha * 0.95)})`;
+        ctx.lineWidth = width;
+        drawPathFn();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Rayo con degradado: invisible junto al tablero, pleno hacia los márgenes
+      strokeFadingRay(ctx, ca, sa, inner, outer, hue, width, alpha) {
+        const g = ctx.createLinearGradient(ca * inner, sa * inner, ca * outer, sa * outer);
+        g.addColorStop(0, `hsla(${hue}, 100%, 64%, 0)`);
+        g.addColorStop(0.4, `hsla(${hue}, 100%, 64%, ${alpha})`);
+        g.addColorStop(1, `hsla(${hue}, 100%, 64%, ${alpha * 0.6})`);
+        ctx.strokeStyle = g;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(ca * inner, sa * inner);
+        ctx.lineTo(ca * outer, sa * outer);
+        ctx.stroke();
+      }
+
+      // Luces ambientales resplandecientes que van y vienen en sincronía con la música
+      drawShimmerSweeps(ctx, w, h, bass, mid, beat, accentHue) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const minDim = Math.min(w, h);
+        for (let i = 0; i < this.lightSweeps.length; i++) {
+          const sw = this.lightSweeps[i];
+          const px = w * (0.5 + 0.48 * Math.sin(this.time * sw.speedX + sw.phase));
+          const py = h * (0.5 + 0.46 * Math.cos(this.time * sw.speedY + sw.phase * 1.3));
+          const breathe = 0.5 + 0.5 * Math.sin(this.time * (0.65 + i * 0.14) + sw.phase);
+          const alpha = (0.06 + breathe * 0.14 + beat * 0.08 + bass * 0.08);
+          const rad = minDim * sw.radiusScale * (0.85 + breathe * 0.35 + bass * 0.22);
+          const hue = (i % 2 === 0 ? this.hue : accentHue) + sw.hueShift * 0.35;
+
+          const grad = ctx.createRadialGradient(px, py, 0, px, py, rad);
+          grad.addColorStop(0, `hsla(${hue % 360}, 100%, 75%, ${alpha * 0.9})`);
+          grad.addColorStop(0.42, `hsla(${hue % 360}, 100%, 54%, ${alpha * 0.42})`);
+          grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(px, py, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      draw(dt) {
+        this.ensureSize();
+        this.updateSafeZone();
+        const ctx = this.ctx;
+        const w = this.width;
+        const h = this.height;
+        const sz = this.safe;
+        const cx = sz.cx;
+        const cy = sz.cy;
+
+        this.audio.sample(dt);
+        const bass = this.audio.bassEnergy;
+        const mid = this.audio.midEnergy;
+        const high = this.audio.highEnergy;
+        const beat = this.audio.beatPulse;
+        const theme = LEVEL_THEMES[this.themeIndex];
+
+        this.time += dt * (0.7 + this.audio.intensity * 0.8);
+        const drift = Math.sin(this.time * 0.35) * 28;
+        const desiredHue = (theme.hueBase + drift + 360) % 360;
+        const diff = ((desiredHue - this.hue + 540) % 360) - 180;
+        this.hue = (this.hue + diff * Math.min(1, dt * 2.2) + 360) % 360;
+        const accentHue = (theme.hueAccent + Math.cos(this.time * 0.3) * 22 + 360) % 360;
+
+        // 1. Fondo negro puro
+        ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, w, h);
+
+        // 2. Contraluz: halo radial que nace detrás del tablero y asoma por sus bordes
+        const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(sz.reach, 200) * 0.95);
+        grad.addColorStop(0, `hsla(${this.hue}, 100%, 52%, ${0.16 + bass * 0.2})`);
+        grad.addColorStop(0.5, `hsla(${accentHue}, 100%, 45%, ${0.09 + mid * 0.12})`);
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // 2B. Luces resplandecientes que van y vienen por el fondo
+        this.drawShimmerSweeps(ctx, w, h, bass, mid, beat, accentHue);
+
+        // 3. Dibujo geométrico y luces únicas del nivel actual
+        switch (theme.visualMode) {
+          case 'lagoon':
+            this.drawThemeLagoon(ctx, w, h, sz, bass, mid, high, beat, accentHue);
+            break;
+          case 'velvet':
+            this.drawThemeVelvet(ctx, w, h, sz, bass, mid, high, beat, accentHue);
+            break;
+          case 'aurora':
+            this.drawThemeAurora(ctx, w, h, sz, bass, mid, high, beat, accentHue);
+            break;
+          case 'mirage':
+            this.drawThemeMirage(ctx, w, h, sz, bass, mid, high, beat, accentHue);
+            break;
+          case 'cosmic':
+            this.drawThemeCosmic(ctx, w, h, sz, bass, mid, high, beat, accentHue);
+            break;
+          case 'sunset':
+          default:
+            this.drawThemeSunset(ctx, w, h, sz, bass, mid, high, beat, accentHue);
+            break;
+        }
+
+        // 4. Barras de espectro en los bordes izquierdo y derecho
+        const bars = 24;
+        const stepY = h / bars;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 2.5;
+        for (let i = 0; i < bars; i++) {
+          let val = 0.25 + 0.35 * Math.sin(this.time * 4 + i * 0.55) * (0.5 + bass);
+          if (this.audio.freqData && this.audio.isRunning && !this.audio.isMuted) {
+            val = Math.max(val * 0.4, (this.audio.freqData[i % this.audio.freqData.length] || 0) / 255);
+          }
+          const len = 8 + Math.abs(val) * (w > 640 ? 130 : 34);
+          const bh = (this.hue + i * 6 + (i % 2 === 0 ? 0 : 40)) % 360;
+          ctx.strokeStyle = `hsla(${bh}, 100%, 62%, ${0.36 + Math.abs(val) * 0.5})`;
+          const y = i * stepY + stepY * 0.5;
+
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(len, y);
+          ctx.moveTo(w, y);
+          ctx.lineTo(w - len, y);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // 5. Ondas expansivas de explosión de líneas / cambio de nivel (nacen del contorno del tablero)
+        for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+          const sw = this.shockwaves[i];
+          sw.radius += dt * 760;
+          sw.alpha -= dt * 1.35;
+          if (sw.alpha <= 0 || sw.radius > sw.maxRadius) {
+            this.shockwaves.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = sw.color;
+          ctx.globalAlpha = Math.max(0, sw.alpha) * 0.3;
+          ctx.lineWidth = sw.width * 3.2;
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = Math.max(0, sw.alpha);
+          ctx.lineWidth = sw.width;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 6. (El fondo se ve a través del tablero: no se aplica máscara)
+
+        // 7. Aura reactiva alrededor del tablero (siempre por fuera)
+        this.drawBoardAura(ctx, w, h, bass, beat, accentHue);
+
+        // 8. Destello de bordes: la luz estalla en los márgenes y deja limpio el centro
+        if (this.flashAlpha > 0.005) {
+          const r0 = sz.r * 0.55;
+          const r1 = Math.max(sz.reach, r0 + 80);
+          const bloom = ctx.createRadialGradient(cx, cy, r0, cx, cy, r1);
+          bloom.addColorStop(0, this.colorWithAlpha(this.flashColor, 0));
+          bloom.addColorStop(0.4, this.colorWithAlpha(this.flashColor, 0.5));
+          bloom.addColorStop(1, this.colorWithAlpha(this.flashColor, 1));
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = Math.min(1, this.flashAlpha * 1.5);
+          ctx.fillStyle = bloom;
+          ctx.fillRect(0, 0, w, h);
+          ctx.restore();
+          this.flashAlpha *= Math.pow(0.04, dt);
+        }
+      }
+
+      // NIVEL 1: LUCES DE NEÓN — Rayos solares que nacen del tablero + suelo synthwave + hexágonos
+      drawThemeSunset(ctx, w, h, sz, bass, mid, high, beat, accentHue) {
+        const cx = sz.cx;
+        const cy = sz.cy;
+        const inner = Math.min(sz.w, sz.h) * 0.5;
+        const reach = sz.reach;
+
+        // Rayos: transparentes junto al tablero, plenos en los márgenes
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(this.time * 0.1);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineCap = 'round';
+        const beams = 10;
+        for (let i = 0; i < beams; i++) {
+          const angle = (i / beams) * Math.PI * 2;
+          const ca = Math.cos(angle);
+          const sa = Math.sin(angle);
+          const beamHue = (this.hue + i * 28) % 360;
+          const shimmer = 0.45 + 0.55 * Math.sin(this.time * 1.8 + i * 0.9);
+          this.strokeFadingRay(ctx, ca, sa, inner, reach, beamHue, 1.3 + bass * 1.9, (0.1 + beat * 0.16) * shimmer);
+
+          const travel = inner + (0.5 + 0.5 * Math.sin(this.time * 0.9 + i * 0.7)) * (reach - inner) * 0.8;
+          this.drawLightBead(ctx, ca * travel, sa * travel, beamHue, 12 + beat * 10, 0.5 * shimmer);
+        }
+        ctx.restore();
+
+        // Suelo synthwave: horizonte bajo para liberar la mitad superior del tablero
+        const horizonY = cy + sz.h * 0.2;
+        const floorH = Math.max(1, h - horizonY);
+        const spread = Math.max(150, w * 0.11);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineWidth = 1.1;
+        for (let i = -7; i <= 7; i++) {
+          const x1 = cx + i * 22;
+          const x2 = cx + i * spread;
+          const lineShimmer = 0.55 + 0.45 * Math.sin(this.time * 1.4 + i * 0.5);
+          ctx.strokeStyle = `hsla(${accentHue}, 100%, 62%, ${(0.16 + bass * 0.22) * lineShimmer})`;
+          ctx.beginPath();
+          ctx.moveTo(x1, horizonY);
+          ctx.lineTo(x2, h);
+          ctx.stroke();
+
+          if (i !== 0 && i % 3 === 0) {
+            const u = 0.5 + 0.5 * Math.sin(this.time * 1.15 + i * 0.8);
+            this.drawLightBead(ctx, x1 + (x2 - x1) * u, horizonY + floorH * u, (accentHue + 20) % 360, 10 + bass * 9, 0.55);
+          }
+        }
+        const scroll = (this.time * 55) % 40;
+        for (let r = 0; r < 7; r++) {
+          const t = Math.pow((r * 40 + scroll) / 280, 1.75);
+          const y = horizonY + t * floorH;
+          ctx.strokeStyle = `hsla(${this.hue}, 100%, 62%, ${(0.16 + bass * 0.26) * (0.35 + t * 0.65)})`;
+          ctx.lineWidth = 1 + t * 1.1;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Hexágonos que emergen de detrás del tablero y se abren hacia fuera
+        const rings = 4;
+        for (let r = 0; r < rings; r++) {
+          const prog = (r / rings + this.time * 0.13) % 1;
+          const rad = (sz.r * 0.32 + prog * reach) * (1 + bass * 0.08 + beat * 0.05);
+          const alpha = Math.sin(prog * Math.PI) * (0.5 + mid * 0.35);
+          if (alpha < 0.02) continue;
+          const hexHue = (this.hue + r * 42) % 360;
+          const rot = this.time * 0.2 * (r % 2 === 0 ? 1 : -1);
+
+          this.strokeNeonLine(ctx, () => {
+            ctx.beginPath();
+            for (let s = 0; s <= 6; s++) {
+              const a = (s / 6) * Math.PI * 2 + rot;
+              const px = cx + Math.cos(a) * rad;
+              const py = cy + Math.sin(a) * rad;
+              if (s === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+          }, hexHue, 1.5 + bass * 1.6, alpha, 3.0);
+
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const orbitA = this.time * (1.2 + r * 0.25) * (r % 2 === 0 ? 1 : -1) + rot;
+          this.drawLightBead(ctx, cx + Math.cos(orbitA) * rad, cy + Math.sin(orbitA) * rad, hexHue, 13 + beat * 11, alpha * 1.1);
+          ctx.restore();
+        }
+      }
+
+      // NIVEL 2: DEEP LAGOON — Ondas oceánicas + anillos líquidos + orbes ascendentes en los márgenes
+      drawThemeLagoon(ctx, w, h, sz, bass, mid, high, beat, accentHue) {
+        const cx = sz.cx;
+        const cy = sz.cy;
+        const reach = sz.reach;
+
+        const layers = 5;
+        for (let l = 0; l < layers; l++) {
+          const baseY = h * (0.1 + l * 0.2);
+          const amp = (16 + l * 5) * (0.65 + bass * 0.9);
+          const freq = 0.008 + l * 0.0022;
+          const speed = 1.2 + l * 0.2;
+          const waveHue = (this.hue + l * 16) % 360;
+          const shimmer = 0.65 + 0.35 * Math.sin(this.time * 1.5 + l * 0.9);
+          const waveAt = (x) => baseY + Math.sin(x * freq + this.time * speed + l) * amp
+            + Math.cos(x * freq * 0.5 - this.time * 0.8) * (amp * 0.4);
+
+          this.strokeNeonLine(ctx, () => {
+            ctx.beginPath();
+            for (let x = 0; x <= w + 14; x += 14) {
+              const y = waveAt(x);
+              if (x === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+          }, waveHue, 1.3 + bass * 1.4, (0.26 + mid * 0.32) * shimmer, 3.0);
+
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const bx = w * (0.5 + 0.47 * Math.sin(this.time * (0.65 + l * 0.12) + l * 1.3));
+          this.drawLightBead(ctx, bx, waveAt(bx), waveHue, 16 + beat * 13, 0.68 * shimmer);
+          ctx.restore();
+        }
+
+        // Anillos líquidos que se expanden desde el contorno del tablero
+        const ripples = 4;
+        for (let r = 0; r < ripples; r++) {
+          const prog = (r / ripples + this.time * 0.12) % 1;
+          const rad = sz.r * 0.35 + prog * reach * 0.95;
+          const alpha = Math.sin(prog * Math.PI) * (0.4 + beat * 0.32);
+          if (alpha < 0.02) continue;
+          const rHue = (accentHue + r * 18) % 360;
+          this.strokeNeonLine(ctx, () => {
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, rad * 1.1, rad * 0.8, Math.sin(this.time * 0.3) * 0.2, 0, Math.PI * 2);
+          }, rHue, 1.4 + bass * 1.4, alpha, 2.8);
+        }
+
+        // Orbes ascendentes: en escritorio suben por los márgenes; en móvil, menos y más discretos
+        const useMargins = sz.margin > 70;
+        const leftW = sz.x;
+        const rightX = sz.x + sz.w;
+        const rightW = w - rightX;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < this.stars.length; i += (useMargins ? 1 : 2)) {
+          const st = this.stars[i];
+          st.y -= st.speed * 0.012 * (1 + bass * 1.6);
+          if (st.y < -0.05) { st.y = 1.05; st.x = Math.random(); }
+          let sx;
+          if (useMargins) {
+            sx = st.x < 0.5 ? st.x * 2 * leftW : rightX + (st.x - 0.5) * 2 * rightW;
+          } else {
+            sx = st.x * w;
+          }
+          sx += Math.sin(this.time * 2 + st.hueOffset) * 12;
+          const sHue = (this.hue + st.hueOffset * 0.4) % 360;
+          this.drawLightBead(ctx, sx, st.y * h, sHue, st.size * (3.4 + bass * 2.3), 0.48 + beat * 0.32);
+        }
+        ctx.restore();
+      }
+
+      // NIVEL 3: VELVET HORIZON — Túnel geométrico que se abre desde el tablero + rayos con destellos
+      drawThemeVelvet(ctx, w, h, sz, bass, mid, high, beat, accentHue) {
+        const cx = sz.cx;
+        const cy = sz.cy;
+        const reach = sz.reach;
+        const inner = Math.min(sz.w, sz.h) * 0.5;
+
+        const shapes = 7;
+        for (let i = 0; i < shapes; i++) {
+          const prog = (i / shapes + this.time * 0.16) % 1;
+          const rad = sz.r * 0.3 + Math.pow(prog, 1.4) * reach * 1.08;
+          const alpha = Math.sin(prog * Math.PI) * (0.56 + mid * 0.3);
+          if (alpha < 0.02) continue;
+          const sides = i % 2 === 0 ? 4 : 3;
+          const rot = this.time * 0.3 * (i % 2 === 0 ? 1 : -1) + i * 0.4;
+          const sh = (i % 2 === 0 ? this.hue : accentHue) + i * 16;
+
+          this.strokeNeonLine(ctx, () => {
+            ctx.beginPath();
+            for (let s = 0; s < sides; s++) {
+              const a = (s / sides) * Math.PI * 2 + rot;
+              const px = cx + Math.cos(a) * rad;
+              const py = cy + Math.sin(a) * rad;
+              if (s === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+          }, sh % 360, 1.5 + bass * 1.8, alpha, 3.0);
+        }
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineCap = 'round';
+        const rays = 8;
+        for (let k = 0; k < rays; k++) {
+          const a = (k / rays) * Math.PI * 2 + this.time * 0.08;
+          const ca = Math.cos(a);
+          const sa = Math.sin(a);
+          const pulse = 0.5 + 0.5 * Math.sin(this.time * 1.4 + k * 0.85);
+          this.strokeFadingRay(ctx, ca, sa, inner, reach, accentHue, 1.3, (0.18 + beat * 0.22) * (0.5 + pulse * 0.5));
+
+          const d = inner + pulse * (reach - inner) * 0.8;
+          this.drawLightBead(ctx, ca * d, sa * d, accentHue, 14 + beat * 11, 0.66);
+        }
+        ctx.restore();
+      }
+
+      // NIVEL 4: AURORA DRIFT — Cortinas de aurora boreal + espiral luminosa que rodea el tablero
+      drawThemeAurora(ctx, w, h, sz, bass, mid, high, beat, accentHue) {
+        const cx = sz.cx;
+        const cy = sz.cy;
+        const wide = sz.margin > 70;
+
+        const ribbons = 4;
+        for (let r = 0; r < ribbons; r++) {
+          const rHue = (this.hue + r * 30) % 360;
+          const baseY = h * (0.13 + r * 0.25);
+          const glowWave = 0.6 + 0.4 * Math.sin(this.time * 1.1 + r * 1.2);
+          const speed = 0.7 + r * 0.15;
+          const amp = 40 + bass * 46;
+          const waveAt = (x) => baseY + Math.sin(x * 0.006 + this.time * speed + r * 1.4) * amp
+            + Math.cos(x * 0.014 - this.time * 0.5) * 18;
+
+          this.strokeNeonLine(ctx, () => {
+            ctx.beginPath();
+            for (let x = 0; x <= w + 16; x += 16) {
+              const y = waveAt(x);
+              if (x === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+          }, rHue, 2.0 + bass * 2.4, (0.34 + mid * 0.36) * glowWave, 3.4);
+
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const rx = w * (0.5 + 0.46 * Math.sin(this.time * (0.55 + r * 0.14) + r * 1.7));
+          this.drawLightBead(ctx, rx, waveAt(rx), rHue, 22 + beat * 16, 0.7 * glowWave);
+
+          // Cortinas verticales: se omiten (escritorio) o se aligeran (móvil) al pasar por detrás del tablero
+          const len = 54 + beat * 60;
+          ctx.lineWidth = 8;
+          ctx.lineCap = 'butt';
+          let k = 0;
+          for (let x = 0; x <= w; x += 48, k++) {
+            const y = waveAt(x);
+            const overBoard = x > sz.x - 6 && x < sz.x + sz.w + 6 && y + len > sz.y && y < sz.y + sz.h;
+            if (overBoard && (wide || k % 2 === 1)) continue;
+            const lg = ctx.createLinearGradient(x, y, x, y + len);
+            lg.addColorStop(0, `hsla(${rHue}, 100%, 62%, ${(0.2 + beat * 0.18) * glowWave})`);
+            lg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.strokeStyle = lg;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x, y + len);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Espiral: ya no gira en el centro, envuelve el tablero desde su contorno
+        const pts = 36;
+        const stepR = Math.min(w, h) * 0.013 * (1 + bass * 0.2);
+        this.strokeNeonLine(ctx, () => {
+          ctx.beginPath();
+          for (let i = 0; i < pts; i++) {
+            const a = i * 0.42 + this.time * 0.45;
+            const rad = sz.r * 0.5 + i * stepR;
+            const px = cx + Math.cos(a) * rad;
+            const py = cy + Math.sin(a) * rad;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+        }, accentHue, 1.4, 0.3 + beat * 0.28, 3.0);
+      }
+
+      // NIVEL 5: NEON MIRAGE — Mandala caleidoscópico de 12 pétalos con núcleo hueco
+      drawThemeMirage(ctx, w, h, sz, bass, mid, high, beat, accentHue) {
+        const petals = 12;
+        const maxR = Math.max(Math.min(w, h) * 0.48, sz.reach * 0.62);
+        ctx.save();
+        ctx.translate(sz.cx, sz.cy);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineJoin = 'round';
+
+        for (let ring = 0; ring < 3; ring++) {
+          const breathe = 0.86 + 0.18 * Math.sin(this.time * 1.3 + ring * 1.4);
+          const rScale = (0.45 + ring * 0.32) * breathe * (1 + bass * 0.16 + beat * 0.08);
+          const rot = this.time * (0.2 + ring * 0.12) * (ring % 2 === 0 ? 1 : -1);
+          // Los pétalos empiezan a cierta distancia del centro: el corazón del mandala queda vacío y oscuro
+          const R = maxR * rScale;
+          const r0 = R * 0.36;
+          const bend = r0 + (R - r0) * 0.3;
+          ctx.save();
+          ctx.rotate(rot);
+          for (let p = 0; p < petals; p++) {
+            const a = (p / petals) * Math.PI * 2;
+            const pHue = ((ring % 2 === 0 ? this.hue : accentHue) + p * 8) % 360;
+            const pShimmer = 0.62 + 0.38 * Math.sin(this.time * 2.1 + p * 0.6 + ring);
+            ctx.save();
+            ctx.rotate(a);
+            ctx.beginPath();
+            ctx.moveTo(r0, 0);
+            ctx.quadraticCurveTo(bend, -R * 0.17, R, 0);
+            ctx.quadraticCurveTo(bend, R * 0.17, r0, 0);
+            ctx.closePath();
+
+            ctx.strokeStyle = `hsla(${pHue}, 100%, 58%, ${(0.2 + mid * 0.2) * pShimmer})`;
+            ctx.lineWidth = 4.4 + bass * 2.8;
+            ctx.stroke();
+
+            ctx.strokeStyle = `hsla(${pHue}, 100%, 76%, ${(0.5 + mid * 0.4) * pShimmer})`;
+            ctx.lineWidth = 1.3 + bass * 1.2;
+            ctx.stroke();
+
+            if (p % 2 === 0) {
+              this.drawLightBead(ctx, R, 0, pHue, 11 + beat * 9, 0.66 * pShimmer);
+            }
+            ctx.restore();
+          }
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      // Doble hélice vertical con pulsos de luz viajeros (y peldaños opcionales tipo ADN)
+      drawHelix(ctx, hx, amp, h, bass, mid, beat, accentHue, phaseShift, rungs) {
+        const steps = 42;
+        const spin = this.time * 2.1 + phaseShift;
+
+        if (rungs) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = `hsla(${accentHue}, 100%, 70%, ${0.1 + beat * 0.12})`;
+          ctx.beginPath();
+          for (let i = 1; i < steps; i += 3) {
+            const y = (i / steps) * h;
+            const dx = Math.sin(i * 0.28 + spin) * amp;
+            ctx.moveTo(hx - dx, y);
+            ctx.lineTo(hx + dx, y);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (let strand = 0; strand < 2; strand++) {
+          const sHue = strand === 0 ? this.hue : accentHue;
+          const off = spin + strand * Math.PI;
+          this.strokeNeonLine(ctx, () => {
+            ctx.beginPath();
+            for (let i = 0; i <= steps; i++) {
+              const y = (i / steps) * h;
+              const x = hx + Math.sin(i * 0.28 + off) * amp;
+              if (i === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+          }, sHue, 1.8 + bass * 1.5, 0.42 + mid * 0.36, 3.0);
+
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const u = 0.5 + 0.5 * Math.sin(this.time * 1.1 + strand * Math.PI + phaseShift);
+          this.drawLightBead(ctx, hx + Math.sin(u * steps * 0.28 + off) * amp, u * h, sHue, 20 + beat * 14, 0.8);
+          ctx.restore();
+        }
+      }
+
+      // NIVEL 6: COSMIC TIDE — Hiperespacio warp + hélices en los márgenes + órbitas que rodean el tablero
+      drawThemeCosmic(ctx, w, h, sz, bass, mid, high, beat, accentHue) {
+        const cx = sz.cx;
+        const cy = sz.cy;
+        const reach = sz.reach;
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineCap = 'round';
+        for (const st of this.stars) {
+          st.z -= 0.008 * (1 + bass * 2.4);
+          if (st.z <= 0.04) {
+            st.z = 1;
+            st.angle = Math.random() * Math.PI * 2;
+          }
+          const d = 1 - st.z;
+          const r1 = d * reach;
+          const r2 = Math.min(reach, r1 + 14 + bass * 36 + d * 20);
+          const ca = Math.cos(st.angle);
+          const sa = Math.sin(st.angle);
+          ctx.strokeStyle = `hsla(${(this.hue + st.hueOffset) % 360}, 100%, 76%, ${d * (0.6 + high * 0.4)})`;
+          ctx.lineWidth = 1.1 + d * 2.2;
+          ctx.beginPath();
+          ctx.moveTo(cx + ca * r1, cy + sa * r1);
+          ctx.lineTo(cx + ca * r2, cy + sa * r2);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        if (sz.margin > 110) {
+          // Escritorio: una hélice en cada margen, el tablero queda despejado
+          const ampM = Math.min(sz.margin * 0.3, 110) * (0.85 + bass * 0.35);
+          this.drawHelix(ctx, sz.x * 0.5, ampM, h, bass, mid, beat, accentHue, 0, true);
+          this.drawHelix(ctx, (w + sz.x + sz.w) * 0.5, ampM, h, bass, mid, beat, accentHue, Math.PI * 0.5, true);
+        } else {
+          // Móvil vertical: hélice central atenuada por la zona segura
+          const amp = Math.min(w * 0.3, 170) * (0.85 + bass * 0.35);
+          this.drawHelix(ctx, cx, amp, h, bass, mid, beat, accentHue, 0, false);
+        }
+
+        // Órbitas que circunscriben el tablero
+        const haloR = sz.r * 1.04 * (1 + beat * 0.05);
+        this.strokeNeonLine(ctx, () => {
+          ctx.beginPath();
+          ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
+        }, accentHue, 1.8 + bass * 2.0, 0.42 + beat * 0.38, 3.2);
+        this.strokeNeonLine(ctx, () => {
+          ctx.setLineDash([4, 18]);
+          ctx.lineDashOffset = -this.time * 26;
+          ctx.beginPath();
+          ctx.arc(cx, cy, haloR * 1.14, 0, Math.PI * 2);
+        }, this.hue, 1.4, 0.3 + high * 0.4, 2.4);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. MOTOR DEL JUEGO: DIFICULTADES, RITMO CON RESPIROS Y TABLERO ADAPTABLE
+    // -------------------------------------------------------------------------
+    const COLS = 10;
+    let ROWS = 20; // En móvil vertical se calcula según la altura libre (el ancho siempre son 10 columnas)
+
+    // base/perLevel/min: intervalo de caída en ms · wave: cuánto acelera el pico de tensión
+    // veil: oscurecido del tablero sobre el fondo · inner: opacidad del interior de las piezas
+    const DIFFICULTIES = {
+      easy: {
+        label: 'FÁCIL', base: 900, perLevel: 46, min: 240, wave: 0.55, linesPerLevel: 8,
+        veil: 0.62, inner: 0.6, ghost: 0.6, lockDelay: 0.55, scoreMult: 1, bgGain: 0.8,
+        desc: 'Caída tranquila, fondo atenuado tras el tablero, pieza fantasma y respiros largos.'
+      },
+      medium: {
+        label: 'MEDIO', base: 760, perLevel: 56, min: 150, wave: 1.0, linesPerLevel: 6,
+        veil: 0.34, inner: 0.3, ghost: 0.45, lockDelay: 0.45, scoreMult: 1.5, bgGain: 1,
+        desc: 'Los fractales se ven a través del tablero y de las piezas. Tensión y respiros. Puntos ×1,5.'
+      },
+      hard: {
+        label: 'DIFÍCIL', base: 600, perLevel: 62, min: 90, wave: 1.5, linesPerLevel: 6,
+        veil: 0.08, inner: 0.06, ghost: 0, lockDelay: 0.34, scoreMult: 2.2, bgGain: 1.2,
+        desc: 'Fondo a plena luz, piezas transparentes, sin pieza fantasma y picos de velocidad altos. Puntos ×2,2.'
+      }
+    };
+    let difficultyKey = 'medium';
+    let diff = DIFFICULTIES.medium;
+
+    const boardCanvas = document.getElementById('boardCanvas');
+    const bCtx = boardCanvas.getContext('2d');
+    const stage = document.getElementById('stage');
+    const nextCanvas = document.getElementById('nextCanvas');
+    const nCtx = nextCanvas.getContext('2d');
+    const holdCanvas = document.getElementById('holdCanvas');
+    const hCtx = holdCanvas.getContext('2d');
+
+    const IS_TOUCH = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
+    document.body.classList.toggle('touch', !!IS_TOUCH);
+
+    const audioEngine = new NeonAudioEngine();
+
+    // Fondo: fractales en GPU; si el dispositivo no tiene WebGL, respaldo en Canvas 2D
+    let bgVisuals;
+    let usingWebGL = true;
+    try {
+      bgVisuals = new FractalBackground(document.getElementById('bgGL'), audioEngine);
+    } catch (e) {
+      usingWebGL = false;
+      document.getElementById('bgGL').classList.add('hidden');
+      document.getElementById('bgCanvas').classList.remove('hidden');
+      bgVisuals = new PsychedelicBackground(document.getElementById('bgCanvas'), audioEngine);
+    }
+
+    let board = [];
+    let bag = [];
+    let currentPiece = null;
+    let nextPieceType = null;
+    let holdPieceType = null;
+    let canHold = true;
+    let pieceSerial = 0;
+
+    let score = 0;
+    let lines = 0;
+    let level = 1;
+    let piecesPlaced = 0;
+    let isPlaying = false;
+    let isPaused = false;
+    let isGameOver = false;
+
+    let dropCounter = 0;
+    let lockTimer = 0;
+    let lockResets = 0;
+    const MAX_LOCK_RESETS = 12;
+
+    // Onda de velocidad: sube la tensión durante varios compases y luego suelta (respiro)
+    const SPEED_CYCLE_BARS = 16;
+    let speedPhase = 0;
+    let tension = 0;
+    let tensionShown = -1;
+    let stackRatio = 0;
+
+    let cellSize = 26;
+    let boardDpr = 1;
+    let boardCssW = 0;
+    let boardCssH = 0;
+    let layoutKey = '';
+
+    let clearingRows = [];
+    let clearTimer = 0;
+    const CLEAR_DURATION = 0.36;
+    let particles = [];
+    let trails = [];
+    let lockFlashes = [];
+    let popups = [];
+    let boardShake = 0;
+    let demoTimer = 0;
+    let demoLevel = 1;
+
+    const scoreEl = document.getElementById('scoreVal');
+    const levelEl = document.getElementById('levelVal');
+    const bpmEl = document.getElementById('bpmVal');
+    const tensionFillEl = document.getElementById('tensionFill');
+    const startOverlay = document.getElementById('startOverlay');
+    const pauseOverlay = document.getElementById('pauseOverlay');
+    const gameOverOverlay = document.getElementById('gameOverOverlay');
+    const finalScoreEl = document.getElementById('finalScore');
+    const finalLevelEl = document.getElementById('finalLevel');
+    const finalLinesEl = document.getElementById('finalLines');
+    const newBestEl = document.getElementById('newBest');
+    const bestLineEl = document.getElementById('bestLine');
+    const diffDescEl = document.getElementById('diffDesc');
+    const levelToastEl = document.getElementById('levelToast');
+    const toastLevelEl = document.getElementById('toastLevel');
+    const toastTitleEl = document.getElementById('toastTitle');
+    let toastTimer = null;
+
+    // Récords por dificultad (si el almacenamiento no está disponible, simplemente no se guardan)
+    const BEST_KEY = 'neonPulse.best.v2';
+    let bestScores = { easy: 0, medium: 0, hard: 0 };
+    try {
+      const saved = JSON.parse(localStorage.getItem(BEST_KEY) || 'null');
+      if (saved && typeof saved === 'object') bestScores = Object.assign(bestScores, saved);
+    } catch (e) {}
+    function saveBest() {
+      try { localStorage.setItem(BEST_KEY, JSON.stringify(bestScores)); } catch (e) {}
+    }
+
+    function vibrate(ms) {
+      try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+    }
+
+    function setDifficulty(key) {
+      if (!DIFFICULTIES[key]) return;
+      difficultyKey = key;
+      diff = DIFFICULTIES[key];
+      document.querySelectorAll('.diff-btn').forEach((b) => b.classList.toggle('active', b.dataset.diff === key));
+      diffDescEl.textContent = diff.desc;
+      const best = bestScores[key] || 0;
+      bestLineEl.textContent = best > 0 ? 'RÉCORD ' + diff.label + ': ' + best.toLocaleString('es-ES') : '';
+      boardCanvas.style.background = 'rgba(0, 0, 0, ' + diff.veil + ')';
+      bgVisuals.gain = diff.bgGain;
+    }
+
+    function showLevelToast(lvl) {
+      const theme = LEVEL_THEMES[(Math.max(1, lvl) - 1) % LEVEL_THEMES.length];
+      toastLevelEl.textContent = 'NIVEL ' + lvl;
+      toastTitleEl.textContent = theme.name;
+      levelToastEl.style.borderColor = theme.burstColor;
+      levelToastEl.style.boxShadow = '0 0 20px ' + theme.burstColor;
+      levelToastEl.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        levelToastEl.classList.remove('show');
+      }, 2600);
+    }
+
+    // Calcula el tablero: en móvil vertical ocupa TODO el ancho y tantas filas como quepan
+    function layoutBoard() {
+      const rect = stage.getBoundingClientRect();
+      const W = Math.max(160, rect.width || window.innerWidth);
+      const H = Math.max(240, rect.height || window.innerHeight * 0.85);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const portrait = W / H < 0.72;
+
+      // El número de filas se decide fuera de la partida, o justo al empezar si la pantalla
+      // cambia de tamaño al entrar en pantalla completa (nunca con piezas ya colocadas)
+      if (!isPlaying || (piecesPlaced === 0 && clearingRows.length === 0 && !isPaused)) {
+        const rows = portrait ? Math.max(16, Math.min(22, Math.floor(H / (W / COLS)))) : 20;
+        if (rows !== ROWS) {
+          ROWS = rows;
+          if (isPlaying) board = createEmptyBoard();
+        }
+      }
+
+      const key = Math.round(W) + 'x' + Math.round(H) + 'x' + dpr + 'x' + ROWS;
+      if (key === layoutKey && boardCanvas.width > 0) return;
+      layoutKey = key;
+      boardDpr = dpr;
+
+      const margin = portrait ? 0 : 12;
+      let cell = Math.min((W - margin * 2) / COLS, (H - margin * 2) / ROWS);
+      if (!portrait) cell = Math.min(cell, 48);
+      cell = Math.max(12, Math.floor(cell * dpr) / dpr);
+      cellSize = cell;
+      boardCssW = cell * COLS;
+      boardCssH = cell * ROWS;
+
+      const fullWidth = portrait && boardCssW > W - 16;
+      boardCanvas.style.width = boardCssW + 'px';
+      boardCanvas.style.height = boardCssH + 'px';
+      boardCanvas.style.left = Math.round((W - boardCssW) / 2 * dpr) / dpr + 'px';
+      boardCanvas.style.top = (fullWidth ? Math.max(0, H - boardCssH) : Math.max(0, (H - boardCssH) / 2)) + 'px';
+      boardCanvas.width = Math.round(boardCssW * dpr);
+      boardCanvas.height = Math.round(boardCssH * dpr);
+      bCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      document.body.classList.toggle('framed', !fullWidth);
+    }
+
+    function createEmptyBoard() {
+      return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    }
+
+    function refillBag() {
+      const items = [...PIECE_KEYS];
+      for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
+      }
+      bag.push(...items);
+    }
+
+    function pullFromBag() {
+      if (bag.length < 3) refillBag();
+      return bag.shift();
+    }
+
+    function spawnPiece(forcedType = null) {
+      const type = forcedType || nextPieceType || pullFromBag();
+      if (!forcedType) nextPieceType = pullFromBag();
+
+      const def = TETROMINOES[type];
+      const matrix = def.shape.map(row => [...row]);
+
+      currentPiece = {
+        type,
+        color: def.color,
+        matrix,
+        x: Math.floor((COLS - matrix[0].length) / 2),
+        y: 0,
+        rotIndex: 0
+      };
+      pieceSerial++;
+      dropCounter = 0;
+      lockTimer = 0;
+      lockResets = 0;
+
+      canHold = true;
+      drawMiniCanvas(nCtx, nextPieceType);
+      drawMiniCanvas(hCtx, holdPieceType);
+      audioEngine.playPieceMotif(type, 0, 0.15, 0.11, 'reverb');
+
+      if (collides(currentPiece.matrix, currentPiece.x, currentPiece.y)) {
+        triggerGameOver();
+      }
+    }
+
+    function collides(matrix, ox, oy) {
+      for (let r = 0; r < matrix.length; r++) {
+        for (let c = 0; c < matrix[r].length; c++) {
+          if (!matrix[r][c]) continue;
+          const nx = ox + c;
+          const ny = oy + r;
+          if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
+          if (ny >= 0 && board[ny][nx]) return true;
+        }
+      }
+      return false;
+    }
+
+    function rotateMatrix(matrix) {
+      const N = matrix.length;
+      const out = Array.from({ length: N }, () => Array(N).fill(0));
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          out[c][N - 1 - r] = matrix[r][c];
+        }
+      }
+      return out;
+    }
+
+    // Tras mover o girar una pieza apoyada, se le concede un instante más antes de fijarse
+    function refreshLockDelay() {
+      if (lockResets < MAX_LOCK_RESETS) {
+        lockTimer = 0;
+        lockResets++;
+      }
+    }
+
+    function rotatePiece(dir = 1) {
+      if (!currentPiece || clearingRows.length > 0) return;
+      let rotated = rotateMatrix(currentPiece.matrix);
+      if (dir < 0) rotated = rotateMatrix(rotateMatrix(rotated));
+      const kicks = [[0, 0], [-1, 0], [1, 0], [0, -1], [-2, 0], [2, 0]];
+      for (const [kx, ky] of kicks) {
+        if (!collides(rotated, currentPiece.x + kx, currentPiece.y + ky)) {
+          currentPiece.matrix = rotated;
+          currentPiece.x += kx;
+          currentPiece.y += ky;
+          currentPiece.rotIndex = (currentPiece.rotIndex + (dir < 0 ? 3 : 1)) % 4;
+          refreshLockDelay();
+          audioEngine.playRotate(currentPiece.type, currentPiece.rotIndex);
+          return;
+        }
+      }
+    }
+
+    function movePiece(dx) {
+      if (!currentPiece || clearingRows.length > 0) return false;
+      if (!collides(currentPiece.matrix, currentPiece.x + dx, currentPiece.y)) {
+        currentPiece.x += dx;
+        refreshLockDelay();
+        audioEngine.playMove(currentPiece.type);
+        return true;
+      }
+      return false;
+    }
+
+    // lockIfGrounded: con teclado, bajar una pieza ya apoyada la fija; con gestos no (evita fijarla sin querer)
+    function softDrop(lockIfGrounded = true) {
+      if (!currentPiece || clearingRows.length > 0) return;
+      if (!collides(currentPiece.matrix, currentPiece.x, currentPiece.y + 1)) {
+        currentPiece.y++;
+        score += 1;
+        dropCounter = 0;
+        updateHUD();
+      } else if (lockIfGrounded) {
+        lockPiece();
+      }
+    }
+
+    function hardDrop() {
+      if (!currentPiece || clearingRows.length > 0) return;
+      const startY = currentPiece.y;
+      let dropped = 0;
+      while (!collides(currentPiece.matrix, currentPiece.x, currentPiece.y + 1)) {
+        currentPiece.y++;
+        dropped++;
+      }
+      score += dropped * 2;
+      boardShake = 5;
+      audioEngine.playHardDrop();
+      spawnTrail(currentPiece, startY);
+      spawnSparks(currentPiece);
+      vibrate(12);
+      lockPiece();
+    }
+
+    function holdCurrentPiece() {
+      if (!currentPiece || !canHold || clearingRows.length > 0) return;
+      const prev = holdPieceType;
+      holdPieceType = currentPiece.type;
+      canHold = false;
+      audioEngine.playRotate(holdPieceType, 2);
+      if (prev) spawnPiece(prev);
+      else spawnPiece();
+      canHold = false;
+      drawMiniCanvas(hCtx, holdPieceType);
+    }
+
+    function lockPiece() {
+      const { matrix, x, y, color, type } = currentPiece;
+      const cells = [];
+      for (let r = 0; r < matrix.length; r++) {
+        for (let c = 0; c < matrix[r].length; c++) {
+          if (matrix[r][c] && y + r >= 0) {
+            board[y + r][x + c] = color;
+            cells.push([x + c, y + r]);
+          }
+        }
+      }
+      lockFlashes.push({ cells, life: 0.22, maxLife: 0.22 });
+      piecesPlaced++;
+      audioEngine.playLock(type);
+      currentPiece = null;
+      checkLines();
+    }
+
+    function checkLines() {
+      const fullRows = [];
+      for (let r = 0; r < ROWS; r++) {
+        if (board[r].every(cell => cell !== null)) fullRows.push(r);
+      }
+
+      if (fullRows.length > 0) {
+        clearingRows = fullRows;
+        clearTimer = CLEAR_DURATION;
+        audioEngine.playLineClear(fullRows.length);
+        const burstColor = board[fullRows[0]][Math.floor(COLS / 2)] || '#00f3ff';
+        bgVisuals.triggerBurst(burstColor, fullRows.length);
+        boardShake = 6 + fullRows.length * 4;
+        vibrate(18 + fullRows.length * 10);
+      } else {
+        updateStackDynamics();
+        spawnPiece();
+      }
+    }
+
+    function finishLineClear() {
+      const count = clearingRows.length;
+      const midRow = clearingRows.reduce((a, b) => a + b, 0) / count;
+
+      for (const r of clearingRows) {
+        for (let c = 0; c < COLS; c++) {
+          const color = board[r][c] || '#00f3ff';
+          const px = c * cellSize + cellSize / 2;
+          const py = r * cellSize + cellSize / 2;
+          for (let i = 0; i < 5 + count * 2; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 75 + Math.random() * 260;
+            particles.push({
+              x: px,
+              y: py,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 55,
+              color,
+              size: 1.8 + Math.random() * 2.8,
+              life: 0.55 + Math.random() * 0.45,
+              maxLife: 1.0
+            });
+          }
+        }
+      }
+
+      clearingRows.sort((a, b) => a - b);
+      for (let i = clearingRows.length - 1; i >= 0; i--) {
+        board.splice(clearingRows[i], 1);
+      }
+      for (let i = 0; i < count; i++) {
+        board.unshift(Array(COLS).fill(null));
+      }
+
+      const pts = [0, 100, 300, 500, 800];
+      const gained = Math.round((pts[count] || 800) * level * diff.scoreMult);
+      score += gained;
+      lines += count;
+      const labels = ['', '', 'DOBLE', 'TRIPLE', '¡PULSO x4!'];
+      popups.push({
+        text: (labels[count] ? labels[count] + '  ' : '') + '+' + gained.toLocaleString('es-ES'),
+        x: boardCssW / 2,
+        y: (midRow + 0.5) * cellSize,
+        life: 1.1,
+        maxLife: 1.1,
+        color: count >= 4 ? '#ffee00' : '#ffffff',
+        big: count >= 4
+      });
+
+      const newLevel = Math.floor(lines / diff.linesPerLevel) + 1;
+      const leveledUp = newLevel > level;
+      level = newLevel;
+
+      clearingRows = [];
+      updateStackDynamics();
+      if (leveledUp) {
+        // Cada mundo nuevo empieza con un respiro: la onda de velocidad vuelve a cero
+        speedPhase = 0;
+        bgVisuals.setLevel(level);
+        showLevelToast(level);
+      }
+      updateHUD();
+      spawnPiece();
+    }
+
+    function spawnSparks(piece) {
+      const { matrix, x, y, color } = piece;
+      for (let r = 0; r < matrix.length; r++) {
+        for (let c = 0; c < matrix[r].length; c++) {
+          if (!matrix[r][c]) continue;
+          const px = (x + c) * cellSize + cellSize / 2;
+          const py = (y + r + 1) * cellSize;
+          for (let i = 0; i < 3; i++) {
+            particles.push({
+              x: px,
+              y: py,
+              vx: (Math.random() - 0.5) * 150,
+              vy: -Math.random() * 110,
+              color,
+              size: 1.8,
+              life: 0.32,
+              maxLife: 0.32
+            });
+          }
+        }
+      }
+    }
+
+    // Estela de luz de la caída rápida: una columna por cada bloque inferior de la pieza
+    function spawnTrail(piece, startY) {
+      const { matrix, x, y, color } = piece;
+      for (let c = 0; c < matrix[0].length; c++) {
+        let top = -1;
+        for (let r = 0; r < matrix.length; r++) {
+          if (matrix[r][c]) { top = r; break; }
+        }
+        if (top < 0) continue;
+        if (y - startY < 1) continue;
+        trails.push({ col: x + c, y0: startY + top, y1: y + top, color, life: 0.28, maxLife: 0.28 });
+      }
+    }
+
+    function updateStackDynamics() {
+      let highest = ROWS;
+      for (let r = 0; r < ROWS; r++) {
+        if (board[r].some(c => c !== null)) {
+          highest = r;
+          break;
+        }
+      }
+      stackRatio = (ROWS - highest) / ROWS;
+      audioEngine.updateDynamics(level, stackRatio, piecesPlaced, lines);
+      bpmEl.textContent = audioEngine.bpm;
+    }
+
+    function updateHUD() {
+      scoreEl.textContent = score.toLocaleString('es-ES');
+      levelEl.textContent = level;
+      bpmEl.textContent = audioEngine.bpm;
+    }
+
+    // Curva de tensión dentro de un ciclo (0..1): respiro → subida → pico → suelta → respiro
+    function tensionCurve(ph) {
+      if (ph < 0.10) return 0;
+      if (ph < 0.70) { const u = (ph - 0.10) / 0.60; return u * u * (3 - 2 * u); }
+      if (ph < 0.80) return 1;
+      if (ph < 0.89) { const u = (ph - 0.80) / 0.09; return 1 - u * u * (3 - 2 * u); }
+      return 0;
+    }
+
+    function updateSpeedWave(dt) {
+      const active = isPlaying && !isPaused && !isGameOver;
+      let target = 0;
+      if (active) {
+        if (clearingRows.length === 0) {
+          const cycleSeconds = SPEED_CYCLE_BARS * 4 * 60 / Math.max(60, audioEngine.bpm || 106);
+          speedPhase = (speedPhase + dt / cycleSeconds) % 1;
+        }
+        target = tensionCurve(speedPhase);
+      }
+      tension += (target - tension) * Math.min(1, dt * 3.5);
+      bgVisuals.tension = tension;
+      if (Math.abs(tension - tensionShown) > 0.008) {
+        tensionShown = tension;
+        tensionFillEl.style.transform = 'scaleX(' + tension.toFixed(3) + ')';
+      }
+    }
+
+    // Intervalo de caída actual: velocidad base del nivel, acelerada por la tensión del momento
+    function currentDropInterval() {
+      const base = Math.max(diff.min, diff.base - (level - 1) * diff.perLevel);
+      return base / (1 + diff.wave * tension);
+    }
+
+    function stepPiece(dt) {
+      const p = currentPiece;
+      if (collides(p.matrix, p.x, p.y + 1)) {
+        lockTimer += dt;
+        if (lockTimer >= diff.lockDelay) lockPiece();
+        return;
+      }
+      lockTimer = 0;
+      dropCounter += dt * 1000;
+      const interval = currentDropInterval();
+      let steps = 0;
+      while (dropCounter >= interval && steps < 4) {
+        dropCounter -= interval;
+        if (collides(p.matrix, p.x, p.y + 1)) { dropCounter = 0; break; }
+        p.y++;
+        steps++;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. RENDERIZADO: PIEZAS DE CONTORNO NEÓN CON INTERIOR TRANSPARENTE AL FONDO
+    // -------------------------------------------------------------------------
+    // Los bloques se pre-renderizan en sprites (resplandor y cuerpo por separado).
+    // El interior de cada bloque deja ver los fractales del fondo; un filete oscuro
+    // bajo el contorno neón mantiene la pieza legible incluso sobre zonas brillantes.
+    function drawRoundedRectPath(ctx, x, y, w, h, r) {
+      const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + w - radius, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+      ctx.lineTo(x + w, y + h - radius);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+      ctx.lineTo(x + radius, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+
+    const BLOCK_SPRITES = new Map();
+    const MINI_W = 38;
+    const MINI_H = 26;
+
+    // variant: 'glowActive' | 'glowLocked' | 'bodyActive' | 'bodyLocked' | 'filled'
+    function getBlockSprite(color, size, variant, inner) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const isBody = variant === 'bodyActive' || variant === 'bodyLocked';
+      if (!isBody) inner = 0;
+      const key = variant + '|' + color + '|' + size.toFixed(2) + '|' + dpr + '|' + inner;
+      const cached = BLOCK_SPRITES.get(key);
+      if (cached) return cached;
+
+      const spritePad = isBody ? 3 : Math.ceil(size * 0.5);
+      const dim = size + spritePad * 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(dim * dpr);
+      canvas.height = Math.ceil(dim * dpr);
+      const g = canvas.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, spritePad * dpr, spritePad * dpr);
+
+      const pad = Math.max(1.4, size * 0.085);
+      const bw = Math.max(2, size - pad * 2);
+      const r = Math.max(2, size * 0.17);
+      const lw = Math.max(1.8, size * 0.095);
+
+      if (variant === 'glowActive' || variant === 'glowLocked') {
+        const strong = variant === 'glowActive';
+        g.shadowColor = color;
+        g.shadowBlur = size * (strong ? 0.4 : 0.22) * dpr;
+        g.strokeStyle = color;
+        g.lineWidth = lw;
+        g.globalAlpha = strong ? 1 : 0.8;
+        drawRoundedRectPath(g, pad, pad, bw, bw, r);
+        g.stroke();
+        if (strong) g.stroke();
+      } else if (variant === 'filled') {
+        drawRoundedRectPath(g, pad, pad, bw, bw, r);
+        g.shadowColor = color;
+        g.shadowBlur = size * 0.45 * dpr;
+        g.fillStyle = color;
+        g.fill();
+        g.shadowBlur = 0;
+        g.fillStyle = 'rgba(255, 255, 255, 0.6)';
+        drawRoundedRectPath(g, pad + bw * 0.2, pad + bw * 0.2, bw * 0.6, bw * 0.6, r * 0.5);
+        g.fill();
+      } else {
+        const active = variant === 'bodyActive';
+        // Interior: velo oscuro mínimo (según dificultad) + un tinte del color de la pieza
+        drawRoundedRectPath(g, pad, pad, bw, bw, r);
+        g.fillStyle = 'rgba(0, 0, 0, ' + inner + ')';
+        g.fill();
+        g.globalAlpha = active ? 0.16 : 0.1;
+        g.fillStyle = color;
+        g.fill();
+        g.globalAlpha = 1;
+        // Filete oscuro de separación + contorno neón + filamento blanco
+        g.strokeStyle = 'rgba(0, 0, 0, 0.6)';
+        g.lineWidth = lw + 2.6;
+        g.stroke();
+        g.strokeStyle = color;
+        g.lineWidth = lw;
+        g.stroke();
+        const inset = lw * 0.5 + 0.7;
+        g.strokeStyle = active ? 'rgba(255, 255, 255, 0.9)' : 'rgba(255, 255, 255, 0.5)';
+        g.lineWidth = active ? 0.95 : 0.75;
+        drawRoundedRectPath(g, pad + inset, pad + inset, Math.max(1, bw - inset * 2), Math.max(1, bw - inset * 2), Math.max(1, r - inset));
+        g.stroke();
+      }
+
+      const sprite = { canvas, pad: spritePad, dim };
+      if (BLOCK_SPRITES.size > 160) BLOCK_SPRITES.clear();
+      BLOCK_SPRITES.set(key, sprite);
+      return sprite;
+    }
+
+    function drawBlockSprite(ctx, x, y, size, color, variant, inner = diff.inner) {
+      const s = getBlockSprite(color, size, variant, inner);
+      ctx.drawImage(s.canvas, x - s.pad, y - s.pad, s.dim, s.dim);
+    }
+
+    function drawGhostBlock(ctx, x, y, size, color, alpha) {
+      const pad = Math.max(1.4, size * 0.085);
+      const bw = Math.max(2, size - pad * 2);
+      const r = Math.max(2, size * 0.17);
+      ctx.save();
+      drawRoundedRectPath(ctx, x + pad, y + pad, bw, bw, r);
+      ctx.globalAlpha = alpha * 0.2;
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Mini visores HOLD / SIG en alta resolución
+    function setupMiniCanvas(ctx) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      const canvas = ctx.canvas;
+      canvas.style.width = MINI_W + 'px';
+      canvas.style.height = MINI_H + 'px';
+      canvas.width = Math.round(MINI_W * dpr);
+      canvas.height = Math.round(MINI_H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawMiniCanvas(ctx, type) {
+      const w = MINI_W;
+      const h = MINI_H;
+      ctx.clearRect(0, 0, w, h);
+      if (!type || !TETROMINOES[type]) return;
+
+      const def = TETROMINOES[type];
+      const shape = def.shape;
+
+      let minR = shape.length, maxR = -1, minC = shape[0].length, maxC = -1;
+      for (let r = 0; r < shape.length; r++) {
+        for (let c = 0; c < shape[r].length; c++) {
+          if (shape[r][c]) {
+            if (r < minR) minR = r;
+            if (r > maxR) maxR = r;
+            if (c < minC) minC = c;
+            if (c > maxC) maxC = c;
+          }
+        }
+      }
+
+      const rows = maxR - minR + 1;
+      const cols = maxC - minC + 1;
+      const miniSize = Math.floor(Math.min((w - 4) / cols, (h - 4) / rows));
+      const offsetX = Math.floor((w - cols * miniSize) / 2);
+      const offsetY = Math.floor((h - rows * miniSize) / 2);
+
+      for (const variant of ['glowLocked', 'bodyActive']) {
+        for (let r = minR; r <= maxR; r++) {
+          for (let c = minC; c <= maxC; c++) {
+            if (shape[r][c]) {
+              drawBlockSprite(ctx, offsetX + (c - minC) * miniSize, offsetY + (r - minR) * miniSize, miniSize, def.color, variant, 0.6);
+            }
+          }
+        }
+      }
+    }
+
+    function getGhostY() {
+      if (!currentPiece) return 0;
+      let gy = currentPiece.y;
+      while (!collides(currentPiece.matrix, currentPiece.x, gy + 1)) {
+        gy++;
+      }
+      return gy;
+    }
+
+    function drawGame(dt) {
+      layoutBoard();
+      const cssW = boardCssW;
+      const cssH = boardCssH;
+      const beat = audioEngine.beatPulse;
+
+      bCtx.setTransform(boardDpr, 0, 0, boardDpr, 0, 0);
+      bCtx.clearRect(0, 0, cssW, cssH);
+      if (!board.length || board.length !== ROWS) return;
+
+      bCtx.save();
+      if (boardShake > 0.1) {
+        const sx = (Math.random() - 0.5) * boardShake;
+        const sy = (Math.random() - 0.5) * boardShake;
+        bCtx.translate(sx, sy);
+        boardShake *= Math.pow(0.015, dt);
+      } else {
+        boardShake = 0;
+      }
+
+      // Rejilla muy sutil reactiva al pulso musical
+      const gridAlpha = (0.05 + beat * 0.04) * (0.5 + diff.veil);
+      bCtx.strokeStyle = 'rgba(0, 243, 255, ' + gridAlpha.toFixed(3) + ')';
+      bCtx.lineWidth = 0.8;
+      bCtx.beginPath();
+      for (let c = 1; c < COLS; c++) {
+        bCtx.moveTo(c * cellSize, 0);
+        bCtx.lineTo(c * cellSize, cssH);
+      }
+      for (let r = 1; r < ROWS; r++) {
+        bCtx.moveTo(0, r * cellSize);
+        bCtx.lineTo(cssW, r * cellSize);
+      }
+      bCtx.stroke();
+
+      // Aviso de peligro: resplandor rojo en la parte alta cuando la pila sube demasiado
+      if (stackRatio > 0.55 && isPlaying) {
+        const danger = Math.min(1, (stackRatio - 0.55) / 0.3);
+        const dg = bCtx.createLinearGradient(0, 0, 0, cellSize * 4);
+        dg.addColorStop(0, 'rgba(255, 42, 95, ' + (0.28 * danger * (0.6 + beat * 0.4)).toFixed(3) + ')');
+        dg.addColorStop(1, 'rgba(255, 42, 95, 0)');
+        bCtx.fillStyle = dg;
+        bCtx.fillRect(0, 0, cssW, cellSize * 4);
+      }
+
+      const showPiece = currentPiece && clearingRows.length === 0;
+      const ghostY = showPiece ? getGhostY() : 0;
+
+      // Guía de caída (solo cuando hay pieza fantasma): velo tenue en las columnas de la pieza
+      if (showPiece && diff.ghost > 0) {
+        const { matrix, x, y, color } = currentPiece;
+        let minC = COLS, maxC = -1, maxR = 0;
+        for (let r = 0; r < matrix.length; r++) {
+          for (let c = 0; c < matrix[r].length; c++) {
+            if (!matrix[r][c]) continue;
+            if (c < minC) minC = c;
+            if (c > maxC) maxC = c;
+            if (r > maxR) maxR = r;
+          }
+        }
+        if (maxC >= minC) {
+          const top = Math.max(0, y) * cellSize;
+          const bottom = (ghostY + maxR + 1) * cellSize;
+          bCtx.save();
+          bCtx.globalAlpha = 0.06;
+          bCtx.fillStyle = color;
+          bCtx.fillRect((x + minC) * cellSize, top, (maxC - minC + 1) * cellSize, Math.max(0, bottom - top));
+          bCtx.restore();
+        }
+      }
+
+      // Bloques fijados — pasada 1: resplandores (laten con el bombo)
+      bCtx.save();
+      bCtx.globalAlpha = 0.72 + beat * 0.28;
+      for (let r = 0; r < ROWS; r++) {
+        if (clearingRows.includes(r)) continue;
+        for (let c = 0; c < COLS; c++) {
+          const color = board[r][c];
+          if (color) drawBlockSprite(bCtx, c * cellSize, r * cellSize, cellSize, color, 'glowLocked');
+        }
+      }
+      bCtx.restore();
+
+      // Bloques fijados — pasada 2: cuerpos de contorno (o rellenos si la línea está explotando)
+      const pulseFill = clearingRows.length > 0 && Math.floor(clearTimer * 26) % 2 === 0;
+      for (let r = 0; r < ROWS; r++) {
+        const isClearing = clearingRows.includes(r);
+        for (let c = 0; c < COLS; c++) {
+          const color = board[r][c];
+          if (!color) continue;
+          if (isClearing) {
+            drawBlockSprite(bCtx, c * cellSize, r * cellSize, cellSize, pulseFill ? '#ffffff' : color, 'filled');
+          } else {
+            drawBlockSprite(bCtx, c * cellSize, r * cellSize, cellSize, color, 'bodyLocked');
+          }
+        }
+      }
+
+      // Destello blanco al fijar una pieza
+      for (let i = lockFlashes.length - 1; i >= 0; i--) {
+        const f = lockFlashes[i];
+        f.life -= dt;
+        if (f.life <= 0) { lockFlashes.splice(i, 1); continue; }
+        bCtx.save();
+        bCtx.globalCompositeOperation = 'lighter';
+        bCtx.globalAlpha = (f.life / f.maxLife) * 0.55;
+        bCtx.fillStyle = '#ffffff';
+        for (const [cx, cy] of f.cells) {
+          drawRoundedRectPath(bCtx, cx * cellSize + 2, cy * cellSize + 2, cellSize - 4, cellSize - 4, cellSize * 0.16);
+          bCtx.fill();
+        }
+        bCtx.restore();
+      }
+
+      // Estelas de la caída rápida
+      for (let i = trails.length - 1; i >= 0; i--) {
+        const t = trails[i];
+        t.life -= dt;
+        if (t.life <= 0) { trails.splice(i, 1); continue; }
+        const y0 = t.y0 * cellSize;
+        const y1 = t.y1 * cellSize;
+        const tg = bCtx.createLinearGradient(0, y0, 0, y1);
+        tg.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        tg.addColorStop(1, t.color);
+        bCtx.save();
+        bCtx.globalCompositeOperation = 'lighter';
+        bCtx.globalAlpha = (t.life / t.maxLife) * 0.5;
+        bCtx.fillStyle = tg;
+        bCtx.fillRect(t.col * cellSize + cellSize * 0.18, y0, cellSize * 0.64, y1 - y0);
+        bCtx.restore();
+      }
+
+      // Pieza fantasma y pieza activa (la activa es lo más brillante del tablero)
+      if (showPiece) {
+        const { matrix, x, y, color } = currentPiece;
+
+        if (diff.ghost > 0 && ghostY !== y) {
+          for (let r = 0; r < matrix.length; r++) {
+            for (let c = 0; c < matrix[r].length; c++) {
+              if (matrix[r][c] && ghostY + r >= 0) {
+                drawGhostBlock(bCtx, (x + c) * cellSize, (ghostY + r) * cellSize, cellSize, color, diff.ghost);
+              }
+            }
+          }
+        }
+
+        for (const variant of ['glowActive', 'bodyActive']) {
+          for (let r = 0; r < matrix.length; r++) {
+            for (let c = 0; c < matrix[r].length; c++) {
+              if (matrix[r][c] && y + r >= 0) {
+                drawBlockSprite(bCtx, (x + c) * cellSize, (y + r) * cellSize, cellSize, color, variant);
+              }
+            }
+          }
+        }
+      }
+
+      // Haz de luz que barre cada línea completada
+      if (clearingRows.length > 0) {
+        const prog = 1 - Math.max(0, clearTimer) / CLEAR_DURATION;
+        const half = cssW * Math.min(1, prog * 1.8) / 2;
+        bCtx.save();
+        bCtx.globalCompositeOperation = 'lighter';
+        for (const r of clearingRows) {
+          const cy = (r + 0.5) * cellSize;
+          const lg = bCtx.createLinearGradient(cssW / 2 - half, 0, cssW / 2 + half, 0);
+          lg.addColorStop(0, 'rgba(255, 255, 255, 0)');
+          lg.addColorStop(0.5, 'rgba(255, 255, 255, ' + (0.85 * (1 - prog)).toFixed(3) + ')');
+          lg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          bCtx.fillStyle = lg;
+          bCtx.fillRect(cssW / 2 - half, cy - cellSize * 0.5, half * 2, cellSize);
+        }
+        bCtx.restore();
+      }
+
+      // Partículas de explosión de neón (mezcla aditiva)
+      if (particles.length > 0) {
+        bCtx.save();
+        bCtx.globalCompositeOperation = 'lighter';
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 420 * dt;
+          p.life -= dt;
+          if (p.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+          const alpha = Math.max(0, p.life / p.maxLife);
+          bCtx.fillStyle = p.color;
+          bCtx.globalAlpha = alpha * 0.12;
+          bCtx.beginPath();
+          bCtx.arc(p.x, p.y, p.size * 2.2, 0, Math.PI * 2);
+          bCtx.fill();
+          bCtx.globalAlpha = alpha;
+          bCtx.beginPath();
+          bCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          bCtx.fill();
+        }
+        bCtx.restore();
+      }
+
+      // Textos flotantes de puntuación
+      for (let i = popups.length - 1; i >= 0; i--) {
+        const p = popups[i];
+        p.life -= dt;
+        if (p.life <= 0) { popups.splice(i, 1); continue; }
+        const k = p.life / p.maxLife;
+        const fontPx = Math.max(13, cellSize * (p.big ? 0.82 : 0.58));
+        bCtx.save();
+        bCtx.globalAlpha = Math.min(1, k * 2.2);
+        bCtx.font = '900 ' + fontPx.toFixed(1) + "px 'Orbitron', 'Segoe UI', system-ui, sans-serif";
+        bCtx.textAlign = 'center';
+        bCtx.textBaseline = 'middle';
+        bCtx.lineWidth = 4;
+        bCtx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+        const ty = Math.max(fontPx, p.y - (1 - k) * cellSize * 2.2);
+        bCtx.strokeText(p.text, p.x, ty);
+        bCtx.shadowColor = p.big ? '#ff9900' : '#00f3ff';
+        bCtx.shadowBlur = 14 * boardDpr;
+        bCtx.fillStyle = p.color;
+        bCtx.fillText(p.text, p.x, ty);
+        bCtx.restore();
+      }
+
+      bCtx.restore();
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. CONTROL DE FLUJO DEL JUEGO Y BUCLE PRINCIPAL
+    // -------------------------------------------------------------------------
+    function startGame() {
+      audioEngine.unlock();
+
+      // En móvil: pantalla completa real y orientación vertical (si el navegador lo permite)
+      if (IS_TOUCH && document.fullscreenEnabled && !document.fullscreenElement) {
+        try {
+          const req = document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+          if (req && req.then) {
+            req.then(() => {
+              try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('portrait').catch(() => {}); } catch (e) {}
+            }).catch(() => {});
+          }
+        } catch (e) {}
+      }
+
+      isPlaying = false;
+      layoutKey = '';
+      layoutBoard();
+
+      board = createEmptyBoard();
+      bag = [];
+      refillBag();
+      currentPiece = null;
+      nextPieceType = pullFromBag();
+      holdPieceType = null;
+      canHold = true;
+
+      score = 0;
+      lines = 0;
+      level = 1;
+      piecesPlaced = 0;
+      dropCounter = 0;
+      lockTimer = 0;
+      lockResets = 0;
+      speedPhase = 0;
+      stackRatio = 0;
+      clearingRows = [];
+      clearTimer = 0;
+      particles = [];
+      trails = [];
+      lockFlashes = [];
+      popups = [];
+      boardShake = 0;
+
+      isPlaying = true;
+      isPaused = false;
+      isGameOver = false;
+
+      audioEngine.wovenPieces = [];
+      audioEngine.updateDynamics(1, 0, 0, 0);
+      audioEngine.startMusic();
+      bgVisuals.setLevel(1);
+      bgVisuals.gain = diff.bgGain;
+      showLevelToast(1);
+
+      document.body.classList.remove('in-menu');
+      startOverlay.classList.add('overlay-hidden');
+      pauseOverlay.classList.add('overlay-hidden');
+      gameOverOverlay.classList.add('overlay-hidden');
+      updatePauseIcons();
+      updateHUD();
+      spawnPiece();
+    }
+
+    function goToMenu() {
+      isPlaying = false;
+      isPaused = false;
+      isGameOver = false;
+      currentPiece = null;
+      audioEngine.stopMusic();
+      demoTimer = 0;
+      setDifficulty(difficultyKey);
+      document.body.classList.add('in-menu');
+      pauseOverlay.classList.add('overlay-hidden');
+      gameOverOverlay.classList.add('overlay-hidden');
+      startOverlay.classList.remove('overlay-hidden');
+      updatePauseIcons();
+    }
+
+    function togglePause() {
+      if (!isPlaying || isGameOver) return;
+      isPaused = !isPaused;
+      if (isPaused) {
+        pauseOverlay.classList.remove('overlay-hidden');
+        audioEngine.stopMusic();
+      } else {
+        pauseOverlay.classList.add('overlay-hidden');
+        audioEngine.startMusic();
+      }
+      updatePauseIcons();
+    }
+
+    function triggerGameOver() {
+      isPlaying = false;
+      isGameOver = true;
+      audioEngine.stopMusic();
+      vibrate(60);
+      finalScoreEl.textContent = score.toLocaleString('es-ES');
+      finalLevelEl.textContent = level;
+      finalLinesEl.textContent = lines;
+      if (score > (bestScores[difficultyKey] || 0)) {
+        bestScores[difficultyKey] = score;
+        saveBest();
+        newBestEl.textContent = '★ NUEVO RÉCORD EN ' + diff.label + ' ★';
+      } else {
+        newBestEl.textContent = 'RÉCORD ' + diff.label + ': ' + (bestScores[difficultyKey] || 0).toLocaleString('es-ES');
+      }
+      gameOverOverlay.classList.remove('overlay-hidden');
+    }
+
+    function updatePauseIcons() {
+      document.getElementById('iconPause').classList.toggle('hidden', isPaused);
+      document.getElementById('iconPlay').classList.toggle('hidden', !isPaused);
+    }
+
+    function updateMuteIcons(muted) {
+      document.getElementById('iconSoundOn').classList.toggle('hidden', muted);
+      document.getElementById('iconSoundOff').classList.toggle('hidden', !muted);
+    }
+
+    let lastTimestamp = 0;
+    function mainLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, Math.max(0.001, (timestamp - lastTimestamp) / 1000));
+      lastTimestamp = timestamp;
+
+      updateSpeedWave(dt);
+      bgVisuals.draw(dt);
+
+      if (isPlaying && !isPaused && !isGameOver) {
+        if (clearingRows.length > 0) {
+          clearTimer -= dt;
+          if (clearTimer <= 0) {
+            finishLineClear();
+          }
+        } else if (currentPiece) {
+          stepPiece(dt);
+        }
+      } else if (!isPlaying && !isGameOver) {
+        // Presentación: el fondo va recorriendo los 6 mundos
+        demoTimer += dt;
+        if (demoTimer > 7.5) {
+          demoTimer = 0;
+          demoLevel = (demoLevel % LEVEL_THEMES.length) + 1;
+          bgVisuals.setLevel(demoLevel);
+        }
+      }
+
+      drawGame(dt);
+      requestAnimationFrame(mainLoop);
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. CONTROLES: GESTOS TÁCTILES (MÓVIL) Y TECLADO (PC)
+    // -------------------------------------------------------------------------
+    document.getElementById('btnStart').addEventListener('click', startGame);
+    document.getElementById('btnResume').addEventListener('click', togglePause);
+    document.getElementById('btnRestartPause').addEventListener('click', startGame);
+    document.getElementById('btnRestartOver').addEventListener('click', startGame);
+    document.getElementById('btnMenuPause').addEventListener('click', goToMenu);
+    document.getElementById('btnMenuOver').addEventListener('click', goToMenu);
+    document.getElementById('btnPause').addEventListener('click', togglePause);
+
+    document.querySelectorAll('.diff-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setDifficulty(btn.dataset.diff));
+    });
+
+    document.getElementById('btnMute').addEventListener('click', () => {
+      audioEngine.unlock();
+      const muted = audioEngine.toggleMute();
+      updateMuteIcons(muted);
+    });
+
+    document.getElementById('holdBoxBtn').addEventListener('click', () => {
+      if (isPlaying && !isPaused) holdCurrentPiece();
+    });
+
+    function toggleFullscreen() {
+      if (!document.fullscreenEnabled) return;
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    }
+
+    // Gestos sobre toda la zona de juego:
+    //   deslizar ← →  mover (la pieza sigue al dedo columna a columna)
+    //   tocar         girar
+    //   arrastrar ↓   bajar despacio      ·  latigazo ↓  caída rápida
+    //   deslizar ↑    guardar pieza (HOLD)
+    const gesture = { active: false, id: null, sx: 0, sy: 0, lx: 0, ly: 0, t0: 0, moved: false, serial: 0, samples: [] };
+
+    function findTouch(list, id) {
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].identifier === id) return list[i];
+      }
+      return null;
+    }
+
+    stage.addEventListener('touchstart', (e) => {
+      if (!isPlaying || isPaused || isGameOver) return;
+      if (gesture.active && e.touches.length > 1) return;
+      const t = e.changedTouches[0];
+      audioEngine.unlock();
+      gesture.active = true;
+      gesture.id = t.identifier;
+      gesture.sx = gesture.lx = t.clientX;
+      gesture.sy = gesture.ly = t.clientY;
+      gesture.t0 = e.timeStamp || performance.now();
+      gesture.moved = false;
+      gesture.serial = pieceSerial;
+      gesture.samples = [{ y: t.clientY, t: gesture.t0 }];
+    }, { passive: true });
+
+    stage.addEventListener('touchmove', (e) => {
+      if (!gesture.active) return;
+      const t = findTouch(e.changedTouches, gesture.id);
+      if (!t) return;
+      const now = e.timeStamp || performance.now();
+      gesture.samples.push({ y: t.clientY, t: now });
+      if (gesture.samples.length > 6) gesture.samples.shift();
+      // Si la pieza cambió durante el gesto, hay que levantar el dedo para controlar la nueva
+      if (!isPlaying || isPaused || gesture.serial !== pieceSerial) return;
+
+      const stepX = Math.max(20, cellSize * 0.92);
+      const stepY = Math.max(22, cellSize * 0.95);
+      let guard = 0;
+      while (Math.abs(t.clientX - gesture.lx) >= stepX && guard++ < COLS) {
+        const dir = t.clientX > gesture.lx ? 1 : -1;
+        movePiece(dir);
+        gesture.lx += dir * stepX;
+        gesture.moved = true;
+      }
+      const totalDx = Math.abs(t.clientX - gesture.sx);
+      const totalDy = t.clientY - gesture.sy;
+      guard = 0;
+      while (t.clientY - gesture.ly >= stepY && totalDy > totalDx * 0.7 && guard++ < ROWS) {
+        softDrop(false);
+        gesture.ly += stepY;
+        gesture.moved = true;
+      }
+      if (t.clientY < gesture.ly) gesture.ly = Math.max(t.clientY, gesture.ly - stepY * 4);
+    }, { passive: true });
+
+    function endGesture(e, cancelled) {
+      if (!gesture.active) return;
+      const t = findTouch(e.changedTouches, gesture.id);
+      if (!t) return;
+      gesture.active = false;
+      if (cancelled || !isPlaying || isPaused || gesture.serial !== pieceSerial) return;
+
+      // Se usan las marcas de tiempo de los propios eventos: siguen siendo fiables aunque el
+      // navegador entregue varios eventos de golpe por un tirón de FPS
+      const now = e.timeStamp || performance.now();
+      const elapsed = Math.max(1, now - gesture.t0);
+      const dx = t.clientX - gesture.sx;
+      const dy = t.clientY - gesture.sy;
+
+      // Velocidad vertical al soltar (px/ms) a partir de las últimas muestras
+      let vy = dy / elapsed;
+      const first = gesture.samples.find((s) => now - s.t < 110) || gesture.samples[0];
+      if (first && now - first.t > 8) vy = (t.clientY - first.y) / (now - first.t);
+
+      if (!gesture.moved && elapsed < 300 && Math.hypot(dx, dy) < 14) {
+        rotatePiece(1);
+      } else if (dy > 60 && Math.abs(dx) < dy * 0.7 && (vy > 0.65 || elapsed < 200)) {
+        hardDrop();
+      } else if (dy < -55 && Math.abs(dx) < -dy * 0.7 && elapsed < 500) {
+        holdCurrentPiece();
+      }
+    }
+    stage.addEventListener('touchend', (e) => endGesture(e, false), { passive: true });
+    stage.addEventListener('touchcancel', (e) => endGesture(e, true), { passive: true });
+
+    // Teclado (versión PC)
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+        if (!isPlaying && !startOverlay.classList.contains('overlay-hidden')) { e.preventDefault(); startGame(); return; }
+        if (isGameOver) { e.preventDefault(); startGame(); return; }
+      }
+      if (e.code === 'KeyP' || e.code === 'Escape') {
+        if (isPlaying && !isGameOver) {
+          e.preventDefault();
+          togglePause();
+        }
+        return;
+      }
+      if (e.code === 'KeyM') {
+        const muted = audioEngine.toggleMute();
+        updateMuteIcons(muted);
+        return;
+      }
+      if (e.code === 'KeyF') {
+        toggleFullscreen();
+        return;
+      }
+
+      if (!isPlaying || isPaused || isGameOver) return;
+
+      switch (e.code) {
+        case 'ArrowLeft':
+        case 'KeyA':
+          e.preventDefault();
+          movePiece(-1);
+          break;
+        case 'ArrowRight':
+        case 'KeyD':
+          e.preventDefault();
+          movePiece(1);
+          break;
+        case 'ArrowDown':
+        case 'KeyS':
+          e.preventDefault();
+          softDrop(true);
+          break;
+        case 'ArrowUp':
+        case 'KeyW':
+        case 'KeyX':
+          e.preventDefault();
+          if (!e.repeat) rotatePiece(1);
+          break;
+        case 'KeyZ':
+          e.preventDefault();
+          if (!e.repeat) rotatePiece(-1);
+          break;
+        case 'Space':
+          e.preventDefault();
+          if (!e.repeat) hardDrop();
+          break;
+        case 'KeyC':
+        case 'ShiftLeft':
+        case 'ShiftRight':
+          e.preventDefault();
+          if (!e.repeat) holdCurrentPiece();
+          break;
+      }
+    });
+
+    // Pausa automática al salir de la app o cambiar de pestaña
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && isPlaying && !isPaused && !isGameOver) togglePause();
+    });
+
+    function refreshLayout() {
+      layoutKey = '';
+      layoutBoard();
+      bgVisuals.ensureSize();
+      setupMiniCanvas(nCtx);
+      setupMiniCanvas(hCtx);
+      drawMiniCanvas(nCtx, nextPieceType);
+      drawMiniCanvas(hCtx, holdPieceType);
+    }
+    window.addEventListener('resize', refreshLayout);
+    window.addEventListener('orientationchange', () => setTimeout(refreshLayout, 250));
+
+    // Arranque inmediato (no espera a recursos externos: el juego funciona sin conexión)
+    setDifficulty(difficultyKey);
+    setupMiniCanvas(nCtx);
+    setupMiniCanvas(hCtx);
+    layoutBoard();
+    board = createEmptyBoard();
+    bgVisuals.ensureSize();
+    requestAnimationFrame(mainLoop);
+  </script>
+</body>
+</html>

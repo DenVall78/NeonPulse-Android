@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono: pieza T de neón (contorno magenta y cian) sobre fondo oscuro -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Halo -->
+    <path
+        android:pathData="M45,35 h18 v18 h-18 z M27,53 h18 v18 h-18 z M45,53 h18 v18 h-18 z M63,53 h18 v18 h-18 z"
+        android:strokeColor="#55FF00FF"
+        android:strokeWidth="7"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+
+    <!-- Bloques -->
+    <path
+        android:pathData="M46.5,36.5 h15 v15 h-15 z"
+        android:strokeColor="#FF00F3FF"
+        android:strokeWidth="2.6"
+        android:strokeLineJoin="round"
+        android:fillColor="#3300F3FF" />
+    <path
+        android:pathData="M28.5,54.5 h15 v15 h-15 z M46.5,54.5 h15 v15 h-15 z M64.5,54.5 h15 v15 h-15 z"
+        android:strokeColor="#FFFF00FF"
+        android:strokeWidth="2.6"
+        android:strokeLineJoin="round"
+        android:fillColor="#33FF00FF" />
+
+    <!-- Filamento interior -->
+    <path
+        android:pathData="M49,39 h10 v10 h-10 z M31,57 h10 v10 h-10 z M49,57 h10 v10 h-10 z M67,57 h10 v10 h-10 z"
+        android:strokeColor="#CCFFFFFF"
+        android:strokeWidth="0.8"
+        android:fillColor="#00000000" />
+</vector>
